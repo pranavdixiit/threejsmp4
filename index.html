@@ -1,0 +1,1024 @@
+<html>
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Three.js Artifact Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      height: 100%;
+      margin: 0;
+      background-color: #121212;
+      color: #FFFFFF;
+      overflow-x: hidden;
+    }
+
+    /* Material dark scrollbars (#1E1E1E track, #2C2C2C / #BB86FC thumb) */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #1E1E1E; }
+    ::-webkit-scrollbar-thumb { background: #2C2C2C; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.12); }
+    ::-webkit-scrollbar-thumb:hover { background: #BB86FC; }
+
+    /* Clean Material surface editor */
+    .artifact-editor {
+      background: #181818;
+      color: #FFFFFF;
+      border: none;
+      outline: none;
+      resize: none;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      line-height: 1.65;
+      tab-size: 2;
+      white-space: pre;
+      overflow: auto;
+      contain: strict;
+    }
+    .artifact-editor::placeholder {
+      color: rgba(255, 255, 255, 0.42);
+    }
+
+    /* Material dark dot canvas stage with subtle purple (#BB86FC) and teal (#03DAC5) elevation glow */
+    .artifact-stage {
+      background-color: #121212;
+      background-image:
+        radial-gradient(circle at 18% 20%, rgba(187, 134, 252, 0.08), transparent 44%),
+        radial-gradient(circle at 82% 80%, rgba(3, 218, 197, 0.07), transparent 46%),
+        radial-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 20px 20px;
+    }
+
+    /* Material dark slider with #BB86FC primary 200 thumb and #03DAC5 secondary hover */
+    input[type="range"].minimal-scrubber {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"].minimal-scrubber::-webkit-slider-runnable-track {
+      height: 4px;
+      border-radius: 999px;
+      background: #2C2C2C;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    input[type="range"].minimal-scrubber::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #BB86FC;
+      border: 2px solid #1E1E1E;
+      margin-top: -6px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+    input[type="range"].minimal-scrubber::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+      background: #03DAC5;
+    }
+  </style>
+</head>
+<body class="h-screen flex flex-col antialiased selection:bg-[#BB86FC]/25 selection:text-[#FFFFFF]">
+
+  <!-- Minimal Material Top App Bar (#1E1E1E + 1dp/1px hairline) -->
+  <header class="h-14 px-4 sm:px-6 border-b border-white/[0.08] bg-[#1E1E1E] flex items-center justify-between gap-3 shrink-0">
+    <!-- Left: Code Toggle + Artifact Title -->
+    <div class="flex items-center gap-3 min-w-0">
+      <button id="toggleEditorBtn" class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#FFFFFF] bg-[#242424] hover:bg-[#2C2C2C] border border-white/[0.1] hover:border-[#BB86FC]/50 transition" title="Show or hide code panel">
+        <svg class="w-3.5 h-3.5 text-[#BB86FC]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+        </svg>
+        <span id="toggleEditorLabel">Code</span>
+      </button>
+
+      <div class="flex items-center gap-2.5 truncate">
+        <span class="text-sm font-semibold tracking-tight text-[#FFFFFF] truncate">Three.js Artifact</span>
+        <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#BB86FC]/15 text-[#BB86FC] border border-[#BB86FC]/30">
+          Sandbox
+        </span>
+      </div>
+    </div>
+
+    <!-- Right: Resolution, FPS, Share, Export MP4 -->
+    <div class="flex items-center gap-2">
+      <!-- Resolution Selector -->
+      <select id="resolutionSelect" aria-label="Resolution" class="h-8 px-2.5 rounded-lg bg-[#242424] hover:bg-[#2C2C2C] border border-white/[0.12] text-xs font-mono text-[#FFFFFF] focus:outline-none focus:border-[#BB86FC] cursor-pointer transition">
+        <option value="1080x1920" selected>1080×1920</option>
+        <option value="1920x1080">1920×1080</option>
+        <option value="1080x1080">1080×1080</option>
+      </select>
+
+      <!-- FPS Selector -->
+      <select id="fpsSelect" aria-label="Frames per second" class="h-8 px-2.5 rounded-lg bg-[#242424] hover:bg-[#2C2C2C] border border-white/[0.12] text-xs font-mono text-[#FFFFFF] focus:outline-none focus:border-[#BB86FC] cursor-pointer transition">
+        <option value="30" selected>30 FPS</option>
+        <option value="60">60 FPS</option>
+      </select>
+
+      <!-- Share Link (Secondary Teal 200 #03DAC5 accent) -->
+      <button id="shareBtn" class="h-8 px-3 rounded-lg bg-[#242424] hover:bg-[#2C2C2C] border border-white/[0.12] hover:border-[#03DAC5]/60 text-xs font-medium text-[#FFFFFF] flex items-center gap-1.5 transition active:scale-95">
+        <svg class="w-3.5 h-3.5 text-[#03DAC5]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+        </svg>
+        <span class="hidden sm:inline">Share</span>
+      </button>
+
+      <!-- Primary Export MP4 CTA (Material Primary Purple 200 #BB86FC with #121212 high-contrast ink) -->
+      <button id="exportMp4Btn" class="h-8 px-3.5 rounded-lg bg-[#BB86FC] hover:bg-[#03DAC5] text-xs font-semibold text-[#121212] flex items-center gap-1.5 shadow-sm transition active:scale-95">
+        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+        </svg>
+        <span>Export MP4</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Two-Pane Artifact Workspace -->
+  <main class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+
+    <!-- Left Pane: Minimal Collapsible Code Editor -->
+    <section id="editorPane" class="w-full lg:w-[44%] xl:w-[40%] h-[46%] lg:h-full flex flex-col border-b lg:border-b-0 lg:border-r border-white/[0.08] bg-[#181818] shrink-0">
+      <!-- Clean Editor Action Header (#1E1E1E / #242424) -->
+      <div class="h-11 px-4 border-b border-white/[0.08] bg-[#1E1E1E] flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-medium text-[#FFFFFF]">index.html</span>
+          <span id="lineCountBadge" class="text-[11px] font-mono text-[#FFFFFF]/55">0 lines • 0 chars</span>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button id="pasteRunBtn" class="px-2.5 py-1 rounded-md bg-[#242424] hover:bg-[#2C2C2C] border border-white/[0.1] text-xs font-medium text-[#FFFFFF] transition active:scale-95" title="Paste from clipboard and run">
+            Paste &amp; Run
+          </button>
+          <button id="clearBtn" class="px-2.5 py-1 rounded-md hover:bg-[#242424] text-xs font-medium text-[#FFFFFF]/65 hover:text-[#FFFFFF] transition">
+            Clear
+          </button>
+          <button id="runBtn" class="px-3 py-1 rounded-md bg-[#03DAC5] hover:bg-[#00BFA5] text-[#121212] text-xs font-semibold transition active:scale-95" title="Run code (Ctrl/Cmd + Enter)">
+            Run Code
+          </button>
+        </div>
+      </div>
+
+      <!-- Spacious Code Textbox -->
+      <textarea
+        id="codeEditor"
+        class="artifact-editor flex-1 w-full p-4 sm:p-5"
+        spellcheck="false"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        placeholder="Paste your Three.js HTML or JS animation code here, then click Run Code..."
+      ></textarea>
+
+      <!-- Inline Error Strip (#CF6679 Material dark error) -->
+      <div id="errorBar" class="hidden px-4 py-2 bg-[#24161A] border-t border-[#CF6679]/50 text-xs font-mono text-[#CF6679] flex items-center justify-between gap-2">
+        <span id="errorText" class="truncate"></span>
+        <button id="dismissErrorBtn" class="text-[#CF6679] hover:text-[#FFFFFF] shrink-0">✕</button>
+      </div>
+    </section>
+
+    <!-- Right Pane: Centered Artifact Stage & Minimal Playback Bar -->
+    <section id="previewPane" class="flex-1 h-[54%] lg:h-full flex flex-col min-w-0 min-h-0 bg-[#121212]">
+      <!-- Centered Sandboxed Preview Stage -->
+      <div id="stageContainer" class="flex-1 min-h-0 min-w-0 artifact-stage relative flex items-center justify-center overflow-hidden p-6">
+        <div id="aspectFrame" class="relative shrink-0 rounded-lg overflow-hidden shadow-2xl shadow-black/70 ring-1 ring-[#BB86FC]/35 bg-[#121212]" style="width: 270px; height: 480px;">
+          <div id="iframeScaler" class="absolute top-0 left-0 bg-[#121212]" style="width: 1080px; height: 1920px; transform-origin: top left;">
+            <iframe id="sandboxFrame" sandbox="allow-scripts" width="1080" height="1920" class="w-full h-full border-0 block bg-[#121212]" title="Three.js Artifact Preview"></iframe>
+          </div>
+        </div>
+      </div>
+
+      <!-- Minimal Bottom Playback Bar (#1E1E1E elevated surface) -->
+      <footer class="h-13 py-2.5 px-4 sm:px-6 border-t border-white/[0.08] bg-[#1E1E1E] flex items-center gap-3 sm:gap-4 shrink-0">
+        <!-- Play / Pause Button -->
+        <button id="playPauseBtn" class="w-8 h-8 rounded-lg bg-[#242424] hover:bg-[#2C2C2C] border border-white/[0.1] text-[#BB86FC] hover:text-[#03DAC5] flex items-center justify-center shrink-0 transition active:scale-95" title="Play / Pause">
+          <svg id="playIcon" class="w-3.5 h-3.5 hidden ml-0.5" fill="currentColor" viewBox="0 0 20 20">
+            <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z" />
+          </svg>
+          <svg id="pauseIcon" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
+            <path d="M5.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75A.75.75 0 007.25 3h-1.5zM12.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75a.75.75 0 00-.75-.75h-1.5z" />
+          </svg>
+        </button>
+
+        <!-- Timeline Scrubber -->
+        <input id="timelineSlider" type="range" min="0" max="239" value="0" class="minimal-scrubber flex-1" aria-label="Animation timeline" />
+
+        <!-- Time Readout -->
+        <span id="timeReadout" class="text-xs font-mono text-[#FFFFFF]/85 shrink-0">0.00s / 8.00s</span>
+
+        <!-- Duration Input -->
+        <label class="flex items-center gap-1.5 text-xs text-[#FFFFFF]/65 shrink-0" title="Loop duration in seconds">
+          <span class="hidden sm:inline">Duration</span>
+          <input id="durationInput" type="number" min="0.5" max="180" step="0.5" value="8" class="w-12 h-7 px-1.5 rounded-md bg-[#242424] border border-white/[0.12] text-xs font-mono text-[#FFFFFF] text-right focus:outline-none focus:border-[#BB86FC]" />
+          <span>s</span>
+        </label>
+      </footer>
+    </section>
+  </main>
+
+  <!-- Minimal Toast Notification (#2C2C2C elevated surface + #BB86FC border) -->
+  <div id="toastBanner" class="fixed bottom-16 right-5 z-50 translate-y-4 opacity-0 transition-all duration-200 pointer-events-none">
+    <div id="toastMessage" class="px-3.5 py-2 rounded-lg bg-[#2C2C2C] border border-[#BB86FC]/40 text-xs font-medium text-[#FFFFFF] shadow-xl">
+      Ready
+    </div>
+  </div>
+
+  <!-- Minimal MP4 Export Progress Overlay (#1E1E1E / #242424 Material surfaces) -->
+  <div id="exportModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-xs p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-[#1E1E1E] border border-white/[0.12] p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-semibold text-[#FFFFFF]">Exporting MP4</h2>
+          <p id="exportSubtext" class="text-xs text-[#FFFFFF]/55 mt-0.5">Rendering frames locally…</p>
+        </div>
+        <span id="exportPercent" class="text-sm font-mono font-semibold text-[#BB86FC]">0%</span>
+      </div>
+
+      <div class="w-full h-2 bg-[#2C2C2C] rounded-full overflow-hidden">
+        <div id="exportProgressBar" class="h-full bg-gradient-to-r from-[#BB86FC] to-[#03DAC5] transition-all duration-75" style="width: 0%"></div>
+      </div>
+
+      <div class="flex items-center justify-between text-xs font-mono text-[#FFFFFF]/65">
+        <span id="exportFrameCounter">0 / 240 frames</span>
+        <button id="cancelExportBtn" class="text-[#03DAC5] hover:text-[#FFFFFF] transition">
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    // =========================================================================
+    // 1. DEFAULT DETERMINISTIC THREE.JS ARTIFACT STARTER (Material Purple & Teal)
+    // =========================================================================
+    const DEFAULT_CODE = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #121212; }
+    canvas { display: block; width: 100%; height: 100%; }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"><\/script>
+</head>
+<body>
+<script>
+  window.DURATION = 8.0;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x121212);
+  scene.fog = new THREE.FogExp2(0x121212, 0.025);
+
+  const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+  camera.position.set(0, 1.4, 16);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.25;
+  document.body.appendChild(renderer.domElement);
+
+  scene.add(new THREE.AmbientLight(0x3700B3, 1.3));
+
+  const keyLight = new THREE.DirectionalLight(0xBB86FC, 3.0);
+  keyLight.position.set(6, 10, 8);
+  scene.add(keyLight);
+
+  const rimLight = new THREE.DirectionalLight(0x03DAC5, 2.8);
+  rimLight.position.set(-8, -6, 6);
+  scene.add(rimLight);
+
+  const rings = [];
+  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+  const ringCount = 26;
+  const colPurple = new THREE.Color(0xBB86FC);
+  const colTeal = new THREE.Color(0x03DAC5);
+
+  for (let i = 0; i < ringCount; i++) {
+    const ratio = i / (ringCount - 1);
+    const radius = 2.4 + Math.sin(ratio * Math.PI) * 1.4;
+    const mat = new THREE.MeshStandardMaterial({
+      color: colPurple.clone().lerp(colTeal, ratio),
+      metalness: 0.78,
+      roughness: 0.22,
+    });
+    const mesh = new THREE.Mesh(boxGeo, mat);
+    mesh.position.y = (ratio - 0.5) * 11;
+    mesh.scale.set(radius, 0.26, radius);
+    scene.add(mesh);
+    rings.push({ mesh, ratio, baseRadius: radius });
+  }
+
+  window.renderAt = function(t) {
+    const theta = ((t % window.DURATION) / window.DURATION) * Math.PI * 2;
+    camera.position.x = Math.sin(theta) * 2.1;
+    camera.position.y = Math.cos(theta) * 1.1;
+    camera.lookAt(0, 0, 0);
+
+    for (let i = 0; i < rings.length; i++) {
+      const { mesh, ratio, baseRadius } = rings[i];
+      const wave = Math.sin(theta * 2 - ratio * Math.PI * 3);
+      mesh.rotation.y = theta + wave * 0.65;
+      const pulse = 1 + wave * 0.15;
+      mesh.scale.set(baseRadius * pulse, 0.26, baseRadius * pulse);
+    }
+
+    renderer.render(scene, camera);
+  };
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  window.renderAt(0);
+<\/script>
+</body>
+</html>`;
+
+    // =========================================================================
+    // 2. STATE & ELEMENT REFERENCES
+    // =========================================================================
+    const state = {
+      width: 1080,
+      height: 1920,
+      fps: 30,
+      duration: 8.0,
+      currentTime: 0,
+      isPlaying: true,
+      isExporting: false,
+      cancelExportRequested: false,
+      editorVisible: true,
+      lastRafTime: performance.now(),
+      pendingFrameResolve: null
+    };
+
+    const el = {
+      toggleEditorBtn: document.getElementById('toggleEditorBtn'),
+      toggleEditorLabel: document.getElementById('toggleEditorLabel'),
+      editorPane: document.getElementById('editorPane'),
+      resolutionSelect: document.getElementById('resolutionSelect'),
+      fpsSelect: document.getElementById('fpsSelect'),
+      shareBtn: document.getElementById('shareBtn'),
+      exportMp4Btn: document.getElementById('exportMp4Btn'),
+      codeEditor: document.getElementById('codeEditor'),
+      lineCountBadge: document.getElementById('lineCountBadge'),
+      pasteRunBtn: document.getElementById('pasteRunBtn'),
+      clearBtn: document.getElementById('clearBtn'),
+      runBtn: document.getElementById('runBtn'),
+      errorBar: document.getElementById('errorBar'),
+      errorText: document.getElementById('errorText'),
+      dismissErrorBtn: document.getElementById('dismissErrorBtn'),
+      stageContainer: document.getElementById('stageContainer'),
+      aspectFrame: document.getElementById('aspectFrame'),
+      iframeScaler: document.getElementById('iframeScaler'),
+      sandboxFrame: document.getElementById('sandboxFrame'),
+      playPauseBtn: document.getElementById('playPauseBtn'),
+      playIcon: document.getElementById('playIcon'),
+      pauseIcon: document.getElementById('pauseIcon'),
+      timelineSlider: document.getElementById('timelineSlider'),
+      timeReadout: document.getElementById('timeReadout'),
+      durationInput: document.getElementById('durationInput'),
+      toastBanner: document.getElementById('toastBanner'),
+      toastMessage: document.getElementById('toastMessage'),
+      exportModal: document.getElementById('exportModal'),
+      exportSubtext: document.getElementById('exportSubtext'),
+      exportPercent: document.getElementById('exportPercent'),
+      exportProgressBar: document.getElementById('exportProgressBar'),
+      exportFrameCounter: document.getElementById('exportFrameCounter'),
+      cancelExportBtn: document.getElementById('cancelExportBtn')
+    };
+
+    // =========================================================================
+    // 3. SANDBOX BRIDGE INJECTION
+    // =========================================================================
+    function buildSandboxedDocument(rawCode, targetW = state.width, targetH = state.height) {
+      const trimmed = rawCode.trim();
+      const isFullHtml = /<!doctype|<html|<body|<script/i.test(trimmed);
+
+      const bridgeStyles = `
+<style id="artifact-sandbox-fit">
+  html, body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: #000;
+  }
+  canvas {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+  }
+</style>`;
+
+      const bridgeScript = `
+${bridgeStyles}
+<script>
+(function() {
+  const origGetContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function(type, attrs) {
+    if (type === 'webgl' || type === 'webgl2' || type === 'experimental-webgl') {
+      attrs = Object.assign({}, attrs, { preserveDrawingBuffer: true });
+    }
+    return origGetContext.call(this, type, attrs);
+  };
+
+  window.addEventListener('error', function(e) {
+    window.parent.postMessage({
+      type: 'SANDBOX_ERROR',
+      text: e.message + (e.lineno ? ' (line ' + e.lineno + ')' : '')
+    }, '*');
+  });
+
+  window.addEventListener('message', function(event) {
+    const msg = event.data;
+    if (!msg || typeof msg !== 'object') return;
+
+    if (msg.type === 'SET_VIEWPORT') {
+      window.dispatchEvent(new Event('resize'));
+      if (typeof window.renderAt === 'function') {
+        try { window.renderAt(Number(msg.time) || 0); } catch (_) {}
+      }
+      return;
+    }
+
+    if (msg.type !== 'RENDER_AT') return;
+
+    const t = Number(msg.time) || 0;
+    if (typeof window.renderAt === 'function') {
+      try {
+        window.renderAt(t);
+      } catch (err) {
+        window.parent.postMessage({ type: 'SANDBOX_ERROR', text: err.message }, '*');
+      }
+    }
+
+    if (msg.capture) {
+      requestAnimationFrame(() => {
+        const canvas = document.querySelector('canvas');
+        if (!canvas) {
+          window.parent.postMessage({ type: 'FRAME_CAPTURED', error: 'No <canvas> found in scene' }, '*');
+          return;
+        }
+        try {
+          window.parent.postMessage({
+            type: 'FRAME_CAPTURED',
+            dataUrl: canvas.toDataURL('image/png'),
+            time: t
+          }, '*');
+        } catch (err) {
+          window.parent.postMessage({ type: 'FRAME_CAPTURED', error: err.message }, '*');
+        }
+      });
+    }
+  });
+
+  window.addEventListener('load', function() {
+    window.dispatchEvent(new Event('resize'));
+    setTimeout(() => {
+      window.parent.postMessage({
+        type: 'SANDBOX_READY',
+        duration: typeof window.DURATION === 'number' ? window.DURATION : null
+      }, '*');
+    }, 50);
+  });
+})();
+<\/script>`;
+
+      if (isFullHtml) {
+        if (/<head[^>]*>/i.test(trimmed)) {
+          return trimmed.replace(/<head([^>]*)>/i, `<head$1>${bridgeScript}`);
+        }
+        return bridgeScript + '\n' + trimmed;
+      }
+
+      return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  ${bridgeScript}
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"><\/script>
+</head>
+<body>
+<script>
+${trimmed}
+<\/script>
+</body>
+</html>`;
+    }
+
+    // =========================================================================
+    // 4. UI HELPERS & STAGE SCALING
+    // =========================================================================
+    let lineCountRaf = null;
+    function updateLineBadge() {
+      if (lineCountRaf) return;
+      lineCountRaf = requestAnimationFrame(() => {
+        lineCountRaf = null;
+        const code = el.codeEditor.value;
+        let lines = 1;
+        for (let i = 0; i < code.length; i++) {
+          if (code.charCodeAt(i) === 10) lines++;
+        }
+        el.lineCountBadge.textContent = `${lines.toLocaleString()} lines • ${code.length.toLocaleString()} chars`;
+      });
+    }
+
+    function showToast(message) {
+      el.toastMessage.textContent = message;
+      el.toastBanner.classList.remove('translate-y-4', 'opacity-0');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => {
+        el.toastBanner.classList.add('translate-y-4', 'opacity-0');
+      }, 2400);
+    }
+
+    function showError(text) {
+      el.errorText.textContent = text;
+      el.errorBar.classList.remove('hidden');
+    }
+
+    function hideError() {
+      el.errorBar.classList.add('hidden');
+    }
+
+    function fitStageToContainer() {
+      const pad = 48; // 24px padding on each side
+      const availW = Math.max(80, el.stageContainer.clientWidth - pad);
+      const availH = Math.max(80, el.stageContainer.clientHeight - pad);
+      const targetW = state.width;
+      const targetH = state.height;
+      const scale = Math.min(availW / targetW, availH / targetH);
+
+      const frameW = Math.max(1, Math.round(targetW * scale));
+      const frameH = Math.max(1, Math.round(targetH * scale));
+
+      el.aspectFrame.style.width = `${frameW}px`;
+      el.aspectFrame.style.height = `${frameH}px`;
+
+      el.iframeScaler.style.width = `${targetW}px`;
+      el.iframeScaler.style.height = `${targetH}px`;
+      el.iframeScaler.style.transform = `scale(${scale})`;
+
+      el.sandboxFrame.width = targetW;
+      el.sandboxFrame.height = targetH;
+      el.sandboxFrame.style.width = `${targetW}px`;
+      el.sandboxFrame.style.height = `${targetH}px`;
+    }
+
+    const stageResizeObserver = new ResizeObserver(() => {
+      fitStageToContainer();
+    });
+    stageResizeObserver.observe(el.stageContainer);
+    window.addEventListener('resize', fitStageToContainer);
+
+    // =========================================================================
+    // 5. SANDBOX PLAYBACK & SCRUBBING
+    // =========================================================================
+    function runSandbox(preserveTime = false) {
+      hideError();
+      fitStageToContainer();
+      if (!preserveTime) {
+        state.currentTime = 0;
+      }
+      el.sandboxFrame.srcdoc = buildSandboxedDocument(el.codeEditor.value, state.width, state.height);
+      updateTimelineUI();
+    }
+
+    function sendTimeToSandbox(t, capture = false) {
+      if (!el.sandboxFrame.contentWindow) return;
+      el.sandboxFrame.contentWindow.postMessage({
+        type: 'RENDER_AT',
+        time: t,
+        capture
+      }, '*');
+    }
+
+    function getTotalFrames() {
+      return Math.max(1, Math.round(state.duration * state.fps));
+    }
+
+    function updateTimelineUI() {
+      const totalFrames = getTotalFrames();
+      const currentFrame = Math.min(totalFrames - 1, Math.max(0, Math.round(state.currentTime * state.fps)));
+      el.timelineSlider.max = totalFrames - 1;
+      el.timelineSlider.value = currentFrame;
+      el.timeReadout.textContent = `${state.currentTime.toFixed(2)}s / ${state.duration.toFixed(2)}s`;
+    }
+
+    function setPlaying(playing) {
+      state.isPlaying = playing;
+      state.lastRafTime = performance.now();
+      if (playing) {
+        el.playIcon.classList.add('hidden');
+        el.pauseIcon.classList.remove('hidden');
+      } else {
+        el.playIcon.classList.remove('hidden');
+        el.pauseIcon.classList.add('hidden');
+      }
+    }
+
+    function playbackLoop(now) {
+      if (state.isPlaying && !state.isExporting) {
+        const dt = Math.min(0.1, (now - state.lastRafTime) / 1000);
+        state.lastRafTime = now;
+        state.currentTime = (state.currentTime + dt) % state.duration;
+        sendTimeToSandbox(state.currentTime, false);
+        updateTimelineUI();
+      } else {
+        state.lastRafTime = now;
+      }
+      requestAnimationFrame(playbackLoop);
+    }
+
+    window.addEventListener('message', (event) => {
+      if (event.source !== el.sandboxFrame.contentWindow) return;
+      const msg = event.data;
+      if (!msg || typeof msg !== 'object') return;
+
+      if (msg.type === 'SANDBOX_ERROR') {
+        showError(msg.text);
+      } else if (msg.type === 'SANDBOX_READY') {
+        if (msg.duration && msg.duration > 0) {
+          state.duration = msg.duration;
+          el.durationInput.value = msg.duration;
+          updateTimelineUI();
+        }
+        sendTimeToSandbox(state.currentTime, false);
+      } else if (msg.type === 'FRAME_CAPTURED' && state.pendingFrameResolve) {
+        const resolve = state.pendingFrameResolve;
+        state.pendingFrameResolve = null;
+        resolve(msg);
+      }
+    });
+
+    // =========================================================================
+    // 6. CLIENT-SIDE MP4 EXPORT (WebCodecs + mp4-muxer)
+    // =========================================================================
+    function requestCapturedFrame(time) {
+      return new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          state.pendingFrameResolve = null;
+          reject(new Error(`Frame capture timed out at ${time.toFixed(2)}s`));
+        }, 5000);
+
+        state.pendingFrameResolve = (payload) => {
+          clearTimeout(timeout);
+          if (payload.error) reject(new Error(payload.error));
+          else resolve(payload);
+        };
+
+        sendTimeToSandbox(time, true);
+      });
+    }
+
+    function loadImageFromDataUrl(dataUrl) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('Failed to decode captured frame'));
+        img.src = dataUrl;
+      });
+    }
+
+    async function exportDeterministicMp4() {
+      if (state.isExporting) return;
+
+      if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') {
+        showToast('WebCodecs MP4 export requires Chrome, Edge, or Safari 16.4+');
+        return;
+      }
+
+      let Mp4Muxer;
+      try {
+        Mp4Muxer = await import('https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.mjs');
+      } catch (_) {
+        showToast('Failed to load MP4 muxer');
+        return;
+      }
+
+      const wasPlaying = state.isPlaying;
+      setPlaying(false);
+      state.isExporting = true;
+      state.cancelExportRequested = false;
+
+      const { width, height, fps } = state;
+      const totalFrames = getTotalFrames();
+
+      el.exportModal.classList.remove('hidden');
+      el.exportModal.classList.add('flex');
+      el.exportProgressBar.style.width = '0%';
+      el.exportPercent.textContent = '0%';
+      el.exportFrameCounter.textContent = `0 / ${totalFrames} frames`;
+      el.exportSubtext.textContent = `${width}×${height} • ${fps} FPS`;
+
+      const offscreen = document.createElement('canvas');
+      offscreen.width = width;
+      offscreen.height = height;
+      const offCtx = offscreen.getContext('2d');
+
+      try {
+        const muxer = new Mp4Muxer.Muxer({
+          target: new Mp4Muxer.ArrayBufferTarget(),
+          video: { codec: 'avc', width, height },
+          fastStart: 'in-memory'
+        });
+
+        let encoderError = null;
+        const videoEncoder = new VideoEncoder({
+          output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+          error: (e) => { encoderError = e; }
+        });
+
+        const bitrate = Math.round(width * height * fps * 0.22);
+        const codecs = ['avc1.640033', 'avc1.4d0032', 'avc1.420034', 'avc1.42E01F'];
+        let selectedCodec = codecs[0];
+
+        for (const candidate of codecs) {
+          const support = await VideoEncoder.isConfigSupported({
+            codec: candidate, width, height, bitrate, framerate: fps
+          });
+          if (support.supported) {
+            selectedCodec = candidate;
+            break;
+          }
+        }
+
+        videoEncoder.configure({
+          codec: selectedCodec, width, height, bitrate, framerate: fps
+        });
+
+        for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
+          if (state.cancelExportRequested) throw new Error('CANCELLED');
+          if (encoderError) throw encoderError;
+
+          const t = frameIdx / fps;
+          state.currentTime = t;
+          updateTimelineUI();
+
+          const captured = await requestCapturedFrame(t);
+          const img = await loadImageFromDataUrl(captured.dataUrl);
+
+          offCtx.clearRect(0, 0, width, height);
+          offCtx.drawImage(img, 0, 0, width, height);
+
+          const videoFrame = new VideoFrame(offscreen, {
+            timestamp: Math.round((frameIdx * 1_000_000) / fps),
+            duration: Math.round(1_000_000 / fps)
+          });
+
+          videoEncoder.encode(videoFrame, { keyFrame: frameIdx % (fps * 2) === 0 });
+          videoFrame.close();
+
+          if (videoEncoder.encodeQueueSize > 8) {
+            await videoEncoder.flush();
+          }
+
+          const pct = Math.round(((frameIdx + 1) / totalFrames) * 100);
+          el.exportProgressBar.style.width = `${pct}%`;
+          el.exportPercent.textContent = `${pct}%`;
+          el.exportFrameCounter.textContent = `${frameIdx + 1} / ${totalFrames} frames`;
+        }
+
+        el.exportSubtext.textContent = 'Finalizing MP4…';
+        await videoEncoder.flush();
+        videoEncoder.close();
+        muxer.finalize();
+
+        const blob = new Blob([muxer.target.buffer], { type: 'video/mp4' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `threejs-artifact-${width}x${height}-${fps}fps.mp4`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+
+        showToast('MP4 downloaded');
+      } catch (err) {
+        if (err.message === 'CANCELLED') {
+          showToast('Export cancelled');
+        } else {
+          showToast(`Export failed: ${err.message}`);
+        }
+      } finally {
+        state.isExporting = false;
+        el.exportModal.classList.add('hidden');
+        el.exportModal.classList.remove('flex');
+        if (wasPlaying) setPlaying(true);
+      }
+    }
+
+    // =========================================================================
+    // 7. URL-HASH (#z:) COMPRESSION SHARING
+    // =========================================================================
+    async function compressCodeToHash(text) {
+      if (typeof CompressionStream === 'undefined') {
+        return btoa(unescape(encodeURIComponent(text)));
+      }
+      const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+      const buf = await new Response(stream).arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return 'z:' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    async function decompressCodeFromHash(hashStr) {
+      const clean = hashStr.replace(/^#/, '');
+      if (!clean) return null;
+      if (clean.startsWith('z:') && typeof DecompressionStream !== 'undefined') {
+        const b64 = clean.slice(2).replace(/-/g, '+').replace(/_/g, '/');
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+        return await new Response(stream).text();
+      }
+      return decodeURIComponent(escape(atob(clean)));
+    }
+
+    // =========================================================================
+    // 8. EVENT HANDLERS & INITIALIZATION
+    // =========================================================================
+    el.toggleEditorBtn.addEventListener('click', () => {
+      state.editorVisible = !state.editorVisible;
+      el.editorPane.classList.toggle('hidden', !state.editorVisible);
+      el.toggleEditorLabel.textContent = state.editorVisible ? 'Hide Code' : 'Show Code';
+      requestAnimationFrame(fitStageToContainer);
+    });
+
+    el.resolutionSelect.addEventListener('change', () => {
+      const [w, h] = el.resolutionSelect.value.split('x').map(Number);
+      state.width = w;
+      state.height = h;
+      fitStageToContainer();
+      if (el.sandboxFrame.contentWindow) {
+        el.sandboxFrame.contentWindow.postMessage({
+          type: 'SET_VIEWPORT',
+          width: w,
+          height: h,
+          time: state.currentTime
+        }, '*');
+      }
+      runSandbox(true);
+    });
+
+    el.fpsSelect.addEventListener('change', () => {
+      state.fps = Number(el.fpsSelect.value) || 30;
+      updateTimelineUI();
+    });
+
+    el.durationInput.addEventListener('change', () => {
+      const val = Math.max(0.5, Math.min(300, Number(el.durationInput.value) || 8));
+      state.duration = val;
+      el.durationInput.value = val;
+      if (state.currentTime > val) state.currentTime = 0;
+      updateTimelineUI();
+    });
+
+    el.codeEditor.addEventListener('input', () => {
+      updateLineBadge();
+      try { localStorage.setItem('threejs_artifact_code', el.codeEditor.value); } catch (_) {}
+    });
+
+    el.codeEditor.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        runSandbox();
+        showToast('Running code');
+      } else if (e.key === 'Tab') {
+        e.preventDefault();
+        const s = el.codeEditor.selectionStart;
+        const end = el.codeEditor.selectionEnd;
+        el.codeEditor.value = el.codeEditor.value.slice(0, s) + '  ' + el.codeEditor.value.slice(end);
+        el.codeEditor.selectionStart = el.codeEditor.selectionEnd = s + 2;
+        updateLineBadge();
+      }
+    });
+
+    el.pasteRunBtn.addEventListener('click', async () => {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (!text || !text.trim()) {
+          showToast('Clipboard is empty');
+          return;
+        }
+        el.codeEditor.value = text;
+        updateLineBadge();
+        try { localStorage.setItem('threejs_artifact_code', text); } catch (_) {}
+        runSandbox();
+        showToast('Pasted & running');
+      } catch (_) {
+        el.codeEditor.focus();
+        el.codeEditor.select();
+        showToast('Press Ctrl/Cmd + V to paste code');
+      }
+    });
+
+    el.clearBtn.addEventListener('click', () => {
+      el.codeEditor.value = '';
+      updateLineBadge();
+      el.codeEditor.focus();
+      try { localStorage.removeItem('threejs_artifact_code'); } catch (_) {}
+    });
+
+    el.runBtn.addEventListener('click', () => {
+      if (!el.codeEditor.value.trim()) {
+        showToast('Paste Three.js code first');
+        el.codeEditor.focus();
+        return;
+      }
+      runSandbox();
+      showToast('Running code');
+    });
+
+    el.dismissErrorBtn.addEventListener('click', hideError);
+
+    el.shareBtn.addEventListener('click', async () => {
+      try {
+        const encoded = await compressCodeToHash(el.codeEditor.value);
+        const shareUrl = `${location.origin}${location.pathname}#${encoded}`;
+        history.replaceState(null, '', `#${encoded}`);
+
+        const temp = document.createElement('textarea');
+        temp.value = shareUrl;
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand('copy');
+        document.body.removeChild(temp);
+
+        showToast('Share link copied');
+      } catch (_) {
+        showToast('Unable to copy share link');
+      }
+    });
+
+    el.exportMp4Btn.addEventListener('click', exportDeterministicMp4);
+    el.cancelExportBtn.addEventListener('click', () => {
+      state.cancelExportRequested = true;
+    });
+
+    el.playPauseBtn.addEventListener('click', () => {
+      setPlaying(!state.isPlaying);
+    });
+
+    el.timelineSlider.addEventListener('input', () => {
+      setPlaying(false);
+      const frame = Number(el.timelineSlider.value) || 0;
+      state.currentTime = frame / state.fps;
+      sendTimeToSandbox(state.currentTime, false);
+      updateTimelineUI();
+    });
+
+    (async function init() {
+      let initialCode = null;
+      if (location.hash && location.hash.length > 2) {
+        try {
+          initialCode = await decompressCodeFromHash(location.hash);
+          showToast('Loaded shared artifact');
+        } catch (_) {}
+      }
+      if (!initialCode) {
+        try {
+          initialCode = localStorage.getItem('threejs_artifact_code');
+        } catch (_) {}
+      }
+      if (!initialCode || !initialCode.trim()) {
+        initialCode = DEFAULT_CODE;
+      }
+
+      el.codeEditor.value = initialCode;
+      el.toggleEditorLabel.textContent = 'Hide Code';
+      updateLineBadge();
+      fitStageToContainer();
+      updateTimelineUI();
+      runSandbox();
+      requestAnimationFrame(playbackLoop);
+    })();
+  </script>
+</body>
+</html>
