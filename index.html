@@ -96,23 +96,44 @@
       transform: scale(1.2);
       background: #03DAC5;
     }
+
+    /* Mobile & small-screen ergonomics (<= 768px and <= 480px) */
+    @media (max-width: 768px) {
+      .artifact-editor {
+        font-size: 14px;
+        line-height: 1.6;
+      }
+
+      input[type="range"].minimal-scrubber::-webkit-slider-runnable-track {
+        height: 6px;
+      }
+
+      input[type="range"].minimal-scrubber::-webkit-slider-thumb {
+        width: 20px;
+        height: 20px;
+        margin-top: -7px;
+      }
+    }
   </style>
 </head>
-<body class="h-screen flex flex-col antialiased selection:bg-[#BB86FC]/25 selection:text-[#FFFFFF]">
+<body class="h-dvh min-h-screen flex flex-col antialiased selection:bg-[#BB86FC]/25 selection:text-[#FFFFFF] overflow-x-hidden">
 
   <!-- Minimal Material Top App Bar (#1E1E1E + 1dp/1px hairline) -->
-  <header class="h-14 px-4 sm:px-6 border-b border-white/[0.08] bg-[#1E1E1E] flex items-center justify-between gap-3 shrink-0">
+  <header class="min-h-13 sm:h-14 px-2.5 sm:px-6 py-1.5 sm:py-0 border-b border-white/[0.08] bg-[#1E1E1E] flex items-center justify-between gap-1.5 sm:gap-3 shrink-0">
     <!-- Left: Code Toggle + Artifact Title -->
-    <div class="flex items-center gap-3 min-w-0">
-      <button id="toggleEditorBtn" class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#FFFFFF] bg-[#242424] hover:bg-[#2C2C2C] border border-white/[0.1] hover:border-[#BB86FC]/50 transition" title="Show or hide code panel">
-        <svg class="w-3.5 h-3.5 text-[#BB86FC]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+    <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+      <button id="toggleEditorBtn" class="min-h-10 sm:min-h-0 h-10 sm:h-8 px-2.5 sm:px-3 rounded-lg text-xs font-medium text-[#FFFFFF] bg-[#242424] hover:bg-[#2C2C2C] border border-white/[0.1] hover:border-[#BB86FC]/50 flex items-center gap-1.5 shrink-0 transition active:scale-95" title="Show or hide code panel">
+        <svg class="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[#BB86FC] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
         </svg>
-        <span id="toggleEditorLabel">Code</span>
+        <span id="toggleEditorLabel" class="hidden sm:inline">Hide Code</span>
       </button>
 
-      <div class="flex items-center gap-2.5 truncate">
-        <span class="text-sm font-semibold tracking-tight text-[#FFFFFF] truncate">Three.js Artifact</span>
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="text-xs sm:text-sm font-semibold tracking-tight text-[#FFFFFF] truncate">
+          <span class="sm:hidden">Artifact</span>
+          <span class="hidden sm:inline">Three.js Artifact</span>
+        </span>
         <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#BB86FC]/15 text-[#BB86FC] border border-[#BB86FC]/30">
           Sandbox
         </span>
@@ -120,58 +141,78 @@
     </div>
 
     <!-- Right: Resolution, FPS, Share, Export MP4 -->
-    <div class="flex items-center gap-2">
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
       <!-- Resolution Selector -->
-      <select id="resolutionSelect" aria-label="Resolution" class="h-8 px-2.5 rounded-lg bg-[#242424] hover:bg-[#2C2C2C] border border-white/[0.12] text-xs font-mono text-[#FFFFFF] focus:outline-none focus:border-[#BB86FC] cursor-pointer transition">
+      <select id="resolutionSelect" aria-label="Resolution" class="min-h-10 sm:min-h-0 h-10 sm:h-8 px-2 sm:px-2.5 rounded-lg bg-[#242424] hover:bg-[#2C2C2C] border border-white/[0.12] text-[11px] sm:text-xs font-mono text-[#FFFFFF] focus:outline-none focus:border-[#BB86FC] cursor-pointer transition">
         <option value="1080x1920" selected>1080×1920</option>
         <option value="1920x1080">1920×1080</option>
         <option value="1080x1080">1080×1080</option>
       </select>
 
       <!-- FPS Selector -->
-      <select id="fpsSelect" aria-label="Frames per second" class="h-8 px-2.5 rounded-lg bg-[#242424] hover:bg-[#2C2C2C] border border-white/[0.12] text-xs font-mono text-[#FFFFFF] focus:outline-none focus:border-[#BB86FC] cursor-pointer transition">
-        <option value="30" selected>30 FPS</option>
-        <option value="60">60 FPS</option>
+      <select id="fpsSelect" aria-label="Frames per second" class="min-h-10 sm:min-h-0 h-10 sm:h-8 px-1.5 sm:px-2.5 rounded-lg bg-[#242424] hover:bg-[#2C2C2C] border border-white/[0.12] text-[11px] sm:text-xs font-mono text-[#FFFFFF] focus:outline-none focus:border-[#BB86FC] cursor-pointer transition">
+        <option value="30" selected>30</option>
+        <option value="60">60</option>
       </select>
 
       <!-- Share Link (Secondary Teal 200 #03DAC5 accent) -->
-      <button id="shareBtn" class="h-8 px-3 rounded-lg bg-[#242424] hover:bg-[#2C2C2C] border border-white/[0.12] hover:border-[#03DAC5]/60 text-xs font-medium text-[#FFFFFF] flex items-center gap-1.5 transition active:scale-95">
-        <svg class="w-3.5 h-3.5 text-[#03DAC5]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      <button id="shareBtn" aria-label="Share link" class="min-h-10 min-w-10 sm:min-w-0 sm:min-h-0 h-10 sm:h-8 px-2 sm:px-3 rounded-lg bg-[#242424] hover:bg-[#2C2C2C] border border-white/[0.12] hover:border-[#03DAC5]/60 text-xs font-medium text-[#FFFFFF] flex items-center justify-center gap-1.5 shrink-0 transition active:scale-95">
+        <svg class="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[#03DAC5] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
         </svg>
         <span class="hidden sm:inline">Share</span>
       </button>
 
       <!-- Primary Export MP4 CTA (Material Primary Purple 200 #BB86FC with #121212 high-contrast ink) -->
-      <button id="exportMp4Btn" class="h-8 px-3.5 rounded-lg bg-[#BB86FC] hover:bg-[#03DAC5] text-xs font-semibold text-[#121212] flex items-center gap-1.5 shadow-sm transition active:scale-95">
-        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+      <button id="exportMp4Btn" aria-label="Export MP4" class="min-h-10 sm:min-h-0 h-10 sm:h-8 px-2.5 sm:px-3.5 rounded-lg bg-[#BB86FC] hover:bg-[#03DAC5] text-xs font-semibold text-[#121212] flex items-center justify-center gap-1.5 shrink-0 shadow-sm transition active:scale-95">
+        <svg class="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
         </svg>
-        <span>Export MP4</span>
+        <span class="hidden xs:inline sm:inline">Export</span>
+        <span class="hidden sm:inline">MP4</span>
       </button>
     </div>
   </header>
+
+  <!-- Mobile Segmented View Switcher (Stage vs. Code) -->
+  <nav aria-label="Mobile view mode" class="lg:hidden px-3 py-2 bg-[#181818] border-b border-white/[0.08] shrink-0">
+    <div class="grid grid-cols-2 p-1 rounded-xl bg-[#121212] border border-white/[0.08] gap-1">
+      <button id="mobileTabStage" type="button" aria-pressed="true" class="min-h-10 px-3 rounded-lg text-xs font-semibold bg-[#BB86FC] text-[#121212] flex items-center justify-center gap-1.5 transition">
+        <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <span>Preview Stage</span>
+      </button>
+      <button id="mobileTabCode" type="button" aria-pressed="false" class="min-h-10 px-3 rounded-lg text-xs font-medium text-[#FFFFFF]/75 hover:text-[#FFFFFF] hover:bg-[#242424] flex items-center justify-center gap-1.5 transition">
+        <svg class="w-3.5 h-3.5 text-[#03DAC5] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+        </svg>
+        <span>Code Editor</span>
+      </button>
+    </div>
+  </nav>
 
   <!-- Two-Pane Artifact Workspace -->
   <main class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
 
     <!-- Left Pane: Minimal Collapsible Code Editor -->
-    <section id="editorPane" class="w-full lg:w-[44%] xl:w-[40%] h-[46%] lg:h-full flex flex-col border-b lg:border-b-0 lg:border-r border-white/[0.08] bg-[#181818] shrink-0">
+    <section id="editorPane" class="hidden lg:flex w-full lg:w-[44%] xl:w-[40%] flex-1 lg:flex-none lg:h-full flex-col border-b lg:border-b-0 lg:border-r border-white/[0.08] bg-[#181818] min-h-0 shrink-0">
       <!-- Clean Editor Action Header (#1E1E1E / #242424) -->
-      <div class="h-11 px-4 border-b border-white/[0.08] bg-[#1E1E1E] flex items-center justify-between gap-2 shrink-0">
-        <div class="flex items-center gap-2">
+      <div class="min-h-12 sm:h-11 px-3 sm:px-4 py-1.5 sm:py-0 border-b border-white/[0.08] bg-[#1E1E1E] flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
           <span class="text-xs font-medium text-[#FFFFFF]">index.html</span>
-          <span id="lineCountBadge" class="text-[11px] font-mono text-[#FFFFFF]/55">0 lines • 0 chars</span>
+          <span id="lineCountBadge" class="text-[11px] font-mono text-[#FFFFFF]/55 truncate">0 lines • 0 chars</span>
         </div>
 
-        <div class="flex items-center gap-1.5">
-          <button id="pasteRunBtn" class="px-2.5 py-1 rounded-md bg-[#242424] hover:bg-[#2C2C2C] border border-white/[0.1] text-xs font-medium text-[#FFFFFF] transition active:scale-95" title="Paste from clipboard and run">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button id="pasteRunBtn" class="min-h-10 sm:min-h-0 px-2.5 py-1.5 sm:py-1 rounded-lg sm:rounded-md bg-[#242424] hover:bg-[#2C2C2C] border border-white/[0.1] text-xs font-medium text-[#FFFFFF] transition active:scale-95" title="Paste from clipboard and run">
             Paste &amp; Run
           </button>
-          <button id="clearBtn" class="px-2.5 py-1 rounded-md hover:bg-[#242424] text-xs font-medium text-[#FFFFFF]/65 hover:text-[#FFFFFF] transition">
+          <button id="clearBtn" class="min-h-10 sm:min-h-0 px-2.5 py-1.5 sm:py-1 rounded-lg sm:rounded-md hover:bg-[#242424] text-xs font-medium text-[#FFFFFF]/65 hover:text-[#FFFFFF] transition active:scale-95">
             Clear
           </button>
-          <button id="runBtn" class="px-3 py-1 rounded-md bg-[#03DAC5] hover:bg-[#00BFA5] text-[#121212] text-xs font-semibold transition active:scale-95" title="Run code (Ctrl/Cmd + Enter)">
+          <button id="runBtn" class="min-h-10 sm:min-h-0 px-3 py-1.5 sm:py-1 rounded-lg sm:rounded-md bg-[#03DAC5] hover:bg-[#00BFA5] text-[#121212] text-xs font-semibold transition active:scale-95" title="Run code (Ctrl/Cmd + Enter)">
             Run Code
           </button>
         </div>
@@ -180,7 +221,7 @@
       <!-- Spacious Code Textbox -->
       <textarea
         id="codeEditor"
-        class="artifact-editor flex-1 w-full p-4 sm:p-5"
+        class="artifact-editor flex-1 w-full p-3.5 sm:p-5 min-h-0"
         spellcheck="false"
         autocomplete="off"
         autocorrect="off"
@@ -189,16 +230,16 @@
       ></textarea>
 
       <!-- Inline Error Strip (#CF6679 Material dark error) -->
-      <div id="errorBar" class="hidden px-4 py-2 bg-[#24161A] border-t border-[#CF6679]/50 text-xs font-mono text-[#CF6679] flex items-center justify-between gap-2">
+      <div id="errorBar" class="hidden px-3.5 sm:px-4 py-2 bg-[#24161A] border-t border-[#CF6679]/50 text-xs font-mono text-[#CF6679] flex items-center justify-between gap-2 shrink-0">
         <span id="errorText" class="truncate"></span>
-        <button id="dismissErrorBtn" class="text-[#CF6679] hover:text-[#FFFFFF] shrink-0">✕</button>
+        <button id="dismissErrorBtn" class="min-h-9 min-w-9 flex items-center justify-center rounded-md text-[#CF6679] hover:text-[#FFFFFF] hover:bg-white/5 shrink-0" aria-label="Dismiss error">✕</button>
       </div>
     </section>
 
     <!-- Right Pane: Centered Artifact Stage & Minimal Playback Bar -->
-    <section id="previewPane" class="flex-1 h-[54%] lg:h-full flex flex-col min-w-0 min-h-0 bg-[#121212]">
+    <section id="previewPane" class="flex flex-1 lg:h-full flex-col min-w-0 min-h-0 bg-[#121212]">
       <!-- Centered Sandboxed Preview Stage -->
-      <div id="stageContainer" class="flex-1 min-h-0 min-w-0 artifact-stage relative flex items-center justify-center overflow-hidden p-6">
+      <div id="stageContainer" class="flex-1 min-h-0 min-w-0 artifact-stage relative flex items-center justify-center overflow-hidden p-3 sm:p-6">
         <div id="aspectFrame" class="relative shrink-0 rounded-lg overflow-hidden shadow-2xl shadow-black/70 ring-1 ring-[#BB86FC]/35 bg-[#121212]" style="width: 270px; height: 480px;">
           <div id="iframeScaler" class="absolute top-0 left-0 bg-[#121212]" style="width: 1080px; height: 1920px; transform-origin: top left;">
             <iframe id="sandboxFrame" sandbox="allow-scripts" width="1080" height="1920" class="w-full h-full border-0 block bg-[#121212]" title="Three.js Artifact Preview"></iframe>
@@ -207,27 +248,27 @@
       </div>
 
       <!-- Minimal Bottom Playback Bar (#1E1E1E elevated surface) -->
-      <footer class="h-13 py-2.5 px-4 sm:px-6 border-t border-white/[0.08] bg-[#1E1E1E] flex items-center gap-3 sm:gap-4 shrink-0">
+      <footer class="min-h-13 sm:h-13 py-2 sm:py-2.5 px-3 sm:px-6 border-t border-white/[0.08] bg-[#1E1E1E] flex items-center gap-2 sm:gap-4 shrink-0">
         <!-- Play / Pause Button -->
-        <button id="playPauseBtn" class="w-8 h-8 rounded-lg bg-[#242424] hover:bg-[#2C2C2C] border border-white/[0.1] text-[#BB86FC] hover:text-[#03DAC5] flex items-center justify-center shrink-0 transition active:scale-95" title="Play / Pause">
-          <svg id="playIcon" class="w-3.5 h-3.5 hidden ml-0.5" fill="currentColor" viewBox="0 0 20 20">
+        <button id="playPauseBtn" class="w-10 h-10 sm:w-8 sm:h-8 rounded-lg bg-[#242424] hover:bg-[#2C2C2C] border border-white/[0.1] text-[#BB86FC] hover:text-[#03DAC5] flex items-center justify-center shrink-0 transition active:scale-95" title="Play / Pause" aria-label="Play or pause animation">
+          <svg id="playIcon" class="w-4 h-4 sm:w-3.5 sm:h-3.5 hidden ml-0.5" fill="currentColor" viewBox="0 0 20 20">
             <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z" />
           </svg>
-          <svg id="pauseIcon" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
+          <svg id="pauseIcon" class="w-4 h-4 sm:w-3.5 sm:h-3.5" fill="currentColor" viewBox="0 0 20 20">
             <path d="M5.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75A.75.75 0 007.25 3h-1.5zM12.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75a.75.75 0 00-.75-.75h-1.5z" />
           </svg>
         </button>
 
         <!-- Timeline Scrubber -->
-        <input id="timelineSlider" type="range" min="0" max="239" value="0" class="minimal-scrubber flex-1" aria-label="Animation timeline" />
+        <input id="timelineSlider" type="range" min="0" max="239" value="0" class="minimal-scrubber flex-1 min-w-12" aria-label="Animation timeline" />
 
         <!-- Time Readout -->
-        <span id="timeReadout" class="text-xs font-mono text-[#FFFFFF]/85 shrink-0">0.00s / 8.00s</span>
+        <span id="timeReadout" class="text-[11px] sm:text-xs font-mono text-[#FFFFFF]/85 whitespace-nowrap shrink-0">0.00s / 8.00s</span>
 
         <!-- Duration Input -->
-        <label class="flex items-center gap-1.5 text-xs text-[#FFFFFF]/65 shrink-0" title="Loop duration in seconds">
-          <span class="hidden sm:inline">Duration</span>
-          <input id="durationInput" type="number" min="0.5" max="180" step="0.5" value="8" class="w-12 h-7 px-1.5 rounded-md bg-[#242424] border border-white/[0.12] text-xs font-mono text-[#FFFFFF] text-right focus:outline-none focus:border-[#BB86FC]" />
+        <label class="flex items-center gap-1 text-[11px] sm:text-xs text-[#FFFFFF]/65 shrink-0" title="Loop duration in seconds">
+          <span class="hidden md:inline">Duration</span>
+          <input id="durationInput" type="number" min="0.5" max="180" step="0.5" value="8" class="w-12 sm:w-12 h-9 sm:h-7 px-1.5 rounded-md bg-[#242424] border border-white/[0.12] text-xs font-mono text-[#FFFFFF] text-right focus:outline-none focus:border-[#BB86FC]" />
           <span>s</span>
         </label>
       </footer>
@@ -369,6 +410,7 @@
       isExporting: false,
       cancelExportRequested: false,
       editorVisible: true,
+      mobileView: 'stage', // 'stage' | 'code'
       lastRafTime: performance.now(),
       pendingFrameResolve: null
     };
@@ -376,7 +418,10 @@
     const el = {
       toggleEditorBtn: document.getElementById('toggleEditorBtn'),
       toggleEditorLabel: document.getElementById('toggleEditorLabel'),
+      mobileTabStage: document.getElementById('mobileTabStage'),
+      mobileTabCode: document.getElementById('mobileTabCode'),
       editorPane: document.getElementById('editorPane'),
+      previewPane: document.getElementById('previewPane'),
       resolutionSelect: document.getElementById('resolutionSelect'),
       fpsSelect: document.getElementById('fpsSelect'),
       shareBtn: document.getElementById('shareBtn'),
@@ -565,7 +610,8 @@ ${trimmed}
     }
 
     function fitStageToContainer() {
-      const pad = 48; // 24px padding on each side
+      const isMobile = window.innerWidth < 768;
+      const pad = isMobile ? 24 : 48; // compact mobile breathing room while preserving desktop padding
       const availW = Math.max(80, el.stageContainer.clientWidth - pad);
       const availH = Math.max(80, el.stageContainer.clientHeight - pad);
       const targetW = state.width;
@@ -864,7 +910,54 @@ ${trimmed}
     // =========================================================================
     // 8. EVENT HANDLERS & INITIALIZATION
     // =========================================================================
+    function setMobileView(view) {
+      state.mobileView = view;
+      const showCode = view === 'code';
+
+      el.editorPane.classList.toggle('hidden', !showCode);
+      el.editorPane.classList.toggle('flex', showCode);
+      el.previewPane.classList.toggle('hidden', showCode);
+      el.previewPane.classList.toggle('flex', !showCode);
+
+      el.mobileTabStage.setAttribute('aria-pressed', String(!showCode));
+      el.mobileTabCode.setAttribute('aria-pressed', String(showCode));
+
+      if (!showCode) {
+        el.mobileTabStage.className = 'min-h-10 px-3 rounded-lg text-xs font-semibold bg-[#BB86FC] text-[#121212] flex items-center justify-center gap-1.5 transition';
+        el.mobileTabCode.className = 'min-h-10 px-3 rounded-lg text-xs font-medium text-[#FFFFFF]/75 hover:text-[#FFFFFF] hover:bg-[#242424] flex items-center justify-center gap-1.5 transition';
+        requestAnimationFrame(() => {
+          fitStageToContainer();
+          sendTimeToSandbox(state.currentTime, false);
+        });
+      } else {
+        el.mobileTabCode.className = 'min-h-10 px-3 rounded-lg text-xs font-semibold bg-[#03DAC5] text-[#121212] flex items-center justify-center gap-1.5 transition';
+        el.mobileTabStage.className = 'min-h-10 px-3 rounded-lg text-xs font-medium text-[#FFFFFF]/75 hover:text-[#FFFFFF] hover:bg-[#242424] flex items-center justify-center gap-1.5 transition';
+        updateLineBadge();
+      }
+    }
+
+    function syncResponsivePanels() {
+      const isDesktop = window.innerWidth >= 1024; // Tailwind lg breakpoint
+      if (isDesktop) {
+        el.editorPane.classList.remove('flex');
+        el.previewPane.classList.remove('hidden');
+        el.previewPane.classList.add('flex');
+        el.editorPane.classList.toggle('hidden', !state.editorVisible);
+      } else {
+        setMobileView(state.mobileView);
+      }
+      requestAnimationFrame(fitStageToContainer);
+    }
+
+    el.mobileTabStage.addEventListener('click', () => setMobileView('stage'));
+    el.mobileTabCode.addEventListener('click', () => setMobileView('code'));
+    window.addEventListener('resize', syncResponsivePanels);
+
     el.toggleEditorBtn.addEventListener('click', () => {
+      if (window.innerWidth < 1024) {
+        setMobileView(state.mobileView === 'code' ? 'stage' : 'code');
+        return;
+      }
       state.editorVisible = !state.editorVisible;
       el.editorPane.classList.toggle('hidden', !state.editorVisible);
       el.toggleEditorLabel.textContent = state.editorVisible ? 'Hide Code' : 'Show Code';
@@ -952,6 +1045,9 @@ ${trimmed}
         el.codeEditor.focus();
         return;
       }
+      if (window.innerWidth < 1024) {
+        setMobileView('stage');
+      }
       runSandbox();
       showToast('Running code');
     });
@@ -1014,6 +1110,7 @@ ${trimmed}
       el.codeEditor.value = initialCode;
       el.toggleEditorLabel.textContent = 'Hide Code';
       updateLineBadge();
+      syncResponsivePanels();
       fitStageToContainer();
       updateTimelineUI();
       runSandbox();
@@ -1022,3 +1119,4 @@ ${trimmed}
   </script>
 </body>
 </html>
+```
