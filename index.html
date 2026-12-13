@@ -133,7 +133,7 @@
         <span class="hidden sm:inline">Share</span>
       </button>
 
-      <button id="exportMp4Btn" type="button" aria-label="Export MP4" class="min-h-9 sm:min-h-0 h-9 sm:h-8 px-3 sm:px-3.5 rounded-lg bg-[#0A84FF] hover:bg-[#409CFF] text-xs font-semibold text-[#FFFFFF] flex items-center justify-center gap-1.5 shrink-0 transition active:scale-95">
+      <button id="exportMp4Btn" type="button" aria-label="Export Video" class="min-h-9 sm:min-h-0 h-9 sm:h-8 px-3 sm:px-3.5 rounded-lg bg-[#0A84FF] hover:bg-[#409CFF] text-xs font-semibold text-[#FFFFFF] flex items-center justify-center gap-1.5 shrink-0 transition active:scale-95">
         <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
         </svg>
@@ -160,7 +160,6 @@
 
     <!-- Left Pane: Code Editor -->
     <section id="editorPane" class="hidden lg:flex w-full lg:w-[44%] xl:w-[40%] flex-1 lg:flex-none lg:h-full flex-col border-b lg:border-b-0 lg:border-r border-white/[0.08] bg-[#141416] min-h-0 shrink-0 relative">
-      <!-- Editor Toolbar -->
       <div class="min-h-11 px-3 sm:px-4 py-1.5 sm:py-0 border-b border-white/[0.08] bg-[#1C1C1E] flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div class="flex items-center gap-2 min-w-0">
           <span id="editorFileLabel" class="text-xs font-medium text-[#F5F5F7] truncate">index.html</span>
@@ -187,7 +186,6 @@
         </div>
       </div>
 
-      <!-- Code Textarea -->
       <textarea
         id="codeEditor"
         class="artifact-editor flex-1 w-full p-4 sm:p-5 min-h-0"
@@ -283,8 +281,8 @@
     <div class="w-full max-w-sm rounded-2xl bg-[#1C1C1E] border border-white/[0.1] p-6 space-y-4">
       <div class="flex items-center justify-between">
         <div>
-          <h2 class="text-sm font-semibold text-[#F5F5F7]">Exporting MP4</h2>
-          <p id="exportSubtext" class="text-xs text-[#98989D] mt-0.5">Preparing render…</p>
+          <h2 class="text-sm font-semibold text-[#F5F5F7]">Recording Viewport</h2>
+          <p id="exportSubtext" class="text-xs text-[#98989D] mt-0.5">Capturing exact pixels + SFX…</p>
         </div>
         <span id="exportPercent" class="text-sm font-mono font-semibold text-[#0A84FF]">0%</span>
       </div>
@@ -292,7 +290,7 @@
         <div id="exportProgressBar" class="h-full bg-[#0A84FF] transition-all duration-75" style="width: 0%"></div>
       </div>
       <div class="flex items-center justify-between text-xs font-mono text-[#98989D]">
-        <span id="exportFrameCounter">0 / 240 frames</span>
+        <span id="exportFrameCounter">0.0s / 8.0s</span>
         <button id="cancelExportBtn" type="button" class="text-[#0A84FF] hover:text-[#F5F5F7] font-sans font-medium transition">Cancel</button>
       </div>
     </div>
@@ -394,12 +392,10 @@
       editorVisible: true,
       mobileView: 'stage',
       lastRafTime: performance.now(),
-      pendingFrameResolve: null,
       pendingSfxResolve: null,
       errors: []
     };
 
-    // Live Web Audio SFX Preview State
     let liveAudioCtx = null;
     let liveAudioBuffer = null;
     let liveAudioSource = null;
@@ -454,7 +450,7 @@
     };
 
     // =========================================================================
-    // LIVE AUDIO SFX PREVIEW ENGINE
+    // LIVE WEB AUDIO SFX PREVIEW
     // =========================================================================
     function ensureAudioContext() {
       if (!liveAudioCtx) {
@@ -516,7 +512,6 @@
       el.audioOffIcon.classList.toggle('hidden', !state.isMuted);
     }
 
-    // Unlock audio on first user interaction anywhere in the studio
     document.addEventListener('pointerdown', () => {
       const ctx = ensureAudioContext();
       if (ctx && ctx.state === 'running' && liveAudioBuffer && !liveAudioSource && state.isPlaying && !state.isMuted && !state.isExporting) {
@@ -572,9 +567,9 @@
       el.sandboxFrame.height = String(state.height);
     }
 
-    function sendTimeToSandbox(time, capture = false) {
+    function sendTimeToSandbox(time) {
       if (!el.sandboxFrame.contentWindow) return;
-      el.sandboxFrame.contentWindow.postMessage({ type: 'RENDER_AT', time, capture }, '*');
+      el.sandboxFrame.contentWindow.postMessage({ type: 'RENDER_AT', time }, '*');
     }
 
     function runSandbox(preserveTime = false) {
@@ -587,7 +582,7 @@
     }
 
     // =========================================================================
-    // SANDBOX BRIDGE (Pixel-Matched Overlay Capture + Zero-Size Guard + SFX)
+    // LIGHTWEIGHT SANDBOX BRIDGE (Zero html2canvas)
     // =========================================================================
     function buildSandboxedDocument(rawCode) {
       const trimmed = rawCode.trim();
@@ -618,115 +613,6 @@
     const reason = e.reason && e.reason.stack ? e.reason.stack : e.reason;
     sendError('Unhandled Promise Rejection: ' + reason);
   });
-
-  function hasDomOverlays() {
-    const candidates = document.body.querySelectorAll('*');
-    for (const node of candidates) {
-      if (node.tagName === 'CANVAS' || node.tagName === 'SCRIPT' || node.tagName === 'STYLE') continue;
-      const style = window.getComputedStyle(node);
-      if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) continue;
-      if (node.tagName === 'SVG' || node.tagName === 'IMG' || (node.childNodes && Array.from(node.childNodes).some(c => c.nodeType === 3 && c.textContent.trim().length > 0))) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  async function ensureHtml2Canvas() {
-    if (window.html2canvas) return window.html2canvas;
-    return new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
-      s.onload = () => resolve(window.html2canvas);
-      s.onerror = () => reject(new Error('Failed to load html2canvas for HTML overlay export'));
-      document.head.appendChild(s);
-    });
-  }
-
-  async function captureCompositeFrame(targetW, targetH) {
-    const w = Math.max(1, Number(targetW) || window.innerWidth || 1080);
-    const h = Math.max(1, Number(targetH) || window.innerHeight || 1920);
-
-    const out = document.createElement('canvas');
-    out.width = w;
-    out.height = h;
-    const ctx = out.getContext('2d');
-
-    const bodyStyle = window.getComputedStyle(document.body);
-    const htmlStyle = window.getComputedStyle(document.documentElement);
-    const bg = (bodyStyle.backgroundColor && bodyStyle.backgroundColor !== 'rgba(0, 0, 0, 0)')
-      ? bodyStyle.backgroundColor
-      : (htmlStyle.backgroundColor && htmlStyle.backgroundColor !== 'rgba(0, 0, 0, 0)')
-        ? htmlStyle.backgroundColor
-        : '#000000';
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, w, h);
-
-    // 1. Draw every visible non-zero canvas at exact logical pixel coordinates
-    const canvases = Array.from(document.querySelectorAll('canvas'));
-    for (const c of canvases) {
-      if (c.width === 0 || c.height === 0) continue;
-      const style = window.getComputedStyle(c);
-      if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) continue;
-      const r = c.getBoundingClientRect();
-      if (r.width === 0 || r.height === 0) continue;
-      ctx.save();
-      ctx.globalAlpha = Number(style.opacity) || 1;
-      const scaleX = w / (window.innerWidth || w);
-      const scaleY = h / (window.innerHeight || h);
-      ctx.drawImage(c, r.left * scaleX, r.top * scaleY, r.width * scaleX, r.height * scaleY);
-      ctx.restore();
-    }
-
-    // 2. Capture HTML/CSS text & SVG overlays at exact 1:1 logical resolution
-    if (hasDomOverlays()) {
-      try {
-        if (document.fonts && document.fonts.ready) {
-          await document.fonts.ready;
-        }
-        const h2c = await ensureHtml2Canvas();
-        const prevBodyBg = document.body.style.background;
-        const prevHtmlBg = document.documentElement.style.background;
-        document.body.style.background = 'transparent';
-        document.documentElement.style.background = 'transparent';
-
-        const overlayCanvas = await h2c(document.body, {
-          backgroundColor: null,
-          useCORS: true,
-          allowTaint: true,
-          foreignObjectRendering: false,
-          logging: false,
-          width: w,
-          height: h,
-          windowWidth: w,
-          windowHeight: h,
-          x: 0,
-          y: 0,
-          scrollX: 0,
-          scrollY: 0,
-          scale: 1,
-          ignoreElements: (node) => {
-            if (node.tagName === 'CANVAS') return true;
-            if (node.nodeType !== 1) return false;
-            const style = window.getComputedStyle(node);
-            if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return true;
-            return false;
-          }
-        });
-
-        document.body.style.background = prevBodyBg;
-        document.documentElement.style.background = prevHtmlBg;
-
-        if (overlayCanvas.width > 0 && overlayCanvas.height > 0) {
-          ctx.drawImage(overlayCanvas, 0, 0, w, h);
-        }
-      } catch (err) {
-        sendError('Overlay export warning: ' + err.message);
-      }
-    }
-
-    return out.toDataURL('image/png');
-  }
 
   window.addEventListener('message', function(event) {
     const msg = event.data;
@@ -778,17 +664,6 @@
       } catch (err) {
         sendError(err.stack || err.message);
       }
-    }
-
-    if (msg.capture) {
-      requestAnimationFrame(async () => {
-        try {
-          const dataUrl = await captureCompositeFrame(window.innerWidth, window.innerHeight);
-          window.parent.postMessage({ type: 'FRAME_CAPTURED', dataUrl, time: t }, '*');
-        } catch (err) {
-          window.parent.postMessage({ type: 'FRAME_CAPTURED', error: err.message }, '*');
-        }
-      });
     }
   });
 
@@ -923,7 +798,7 @@ ${trimmed}
         state.lastRafTime = now;
         const prev = state.currentTime;
         state.currentTime = (state.currentTime + dt) % state.duration;
-        sendTimeToSandbox(state.currentTime, false);
+        sendTimeToSandbox(state.currentTime);
         updateTimelineUI();
         if (state.currentTime < prev && liveAudioBuffer && !state.isMuted) {
           startLiveAudioFrom(state.currentTime);
@@ -932,49 +807,6 @@ ${trimmed}
         state.lastRafTime = now;
       }
       requestAnimationFrame(playbackLoop);
-    }
-
-    window.addEventListener('message', (event) => {
-      if (event.source !== el.sandboxFrame.contentWindow) return;
-      const msg = event.data;
-      if (!msg || typeof msg !== 'object') return;
-      if (msg.type === 'SANDBOX_ERROR') {
-        showError(msg.text);
-      } else if (msg.type === 'SANDBOX_READY') {
-        if (msg.duration && msg.duration > 0) {
-          state.duration = msg.duration;
-          el.durationInput.value = msg.duration;
-          updateTimelineUI();
-        }
-        sendTimeToSandbox(state.currentTime, false);
-        loadPreviewSfx();
-      } else if (msg.type === 'FRAME_CAPTURED' && state.pendingFrameResolve) {
-        const resolve = state.pendingFrameResolve;
-        state.pendingFrameResolve = null;
-        resolve(msg);
-      } else if (msg.type === 'SFX_BUFFER_READY' && state.pendingSfxResolve) {
-        const resolve = state.pendingSfxResolve;
-        state.pendingSfxResolve = null;
-        resolve(msg);
-      }
-    });
-
-    // =========================================================================
-    // CLIENT-SIDE MP4 EXPORT (H.264 Video + Embedded AAC Audio via WebCodecs)
-    // =========================================================================
-    function requestCapturedFrame(time) {
-      return new Promise((resolve, reject) => {
-        const timeout = setTimeout(() => {
-          state.pendingFrameResolve = null;
-          reject(new Error(`Frame capture timed out at ${time.toFixed(2)}s`));
-        }, 12000);
-        state.pendingFrameResolve = (payload) => {
-          clearTimeout(timeout);
-          if (payload.error) reject(new Error(payload.error));
-          else resolve(payload);
-        };
-        sendTimeToSandbox(time, true);
-      });
     }
 
     function requestSfxBuffer(duration) {
@@ -996,199 +828,173 @@ ${trimmed}
       });
     }
 
-    function loadImageFromDataUrl(dataUrl) {
-      return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = () => reject(new Error('Failed to decode captured frame'));
-        img.src = dataUrl;
-      });
-    }
+    window.addEventListener('message', (event) => {
+      if (event.source !== el.sandboxFrame.contentWindow) return;
+      const msg = event.data;
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'SANDBOX_ERROR') {
+        showError(msg.text);
+      } else if (msg.type === 'SANDBOX_READY') {
+        if (msg.duration && msg.duration > 0) {
+          state.duration = msg.duration;
+          el.durationInput.value = msg.duration;
+          updateTimelineUI();
+        }
+        sendTimeToSandbox(state.currentTime);
+        loadPreviewSfx();
+      } else if (msg.type === 'SFX_BUFFER_READY' && state.pendingSfxResolve) {
+        const resolve = state.pendingSfxResolve;
+        state.pendingSfxResolve = null;
+        resolve(msg);
+      }
+    });
 
-    async function exportDeterministicMp4() {
+    // =========================================================================
+    // NATIVE VIEWPORT CAPTURE EXPORT (Exact Browser Pixels + Embedded SFX)
+    // =========================================================================
+    async function exportNativeViewport() {
       if (state.isExporting) return;
-      if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') {
-        showToast('WebCodecs MP4 export requires Chrome, Edge, or Safari 16.4+');
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+        showToast('Native capture requires Chrome, Edge, or desktop Chromium');
         return;
       }
 
-      let Mp4Muxer;
+      let stream;
       try {
-        Mp4Muxer = await import('https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.mjs');
+        stream = await navigator.mediaDevices.getDisplayMedia({
+          video: {
+            frameRate: state.fps,
+            displaySurface: 'browser'
+          },
+          audio: false,
+          preferCurrentTab: true
+        });
       } catch (_) {
-        showToast('Failed to load MP4 muxer');
+        showToast('Capture canceled');
         return;
       }
+
+      const videoTrack = stream.getVideoTracks()[0];
+
+      // Crop strictly to the preview stage (#aspectFrame) when supported
+      if (window.CropTarget && typeof videoTrack.cropTo === 'function') {
+        try {
+          const target = await CropTarget.fromElement(el.aspectFrame);
+          await videoTrack.cropTo(target);
+        } catch (_) {}
+      }
+
+      // Mix synthesized SFX AudioBuffer into the recorded stream
+      let finalStream = stream;
+      let exportAudioSrc = null;
+      if (liveAudioBuffer) {
+        const ctx = ensureAudioContext();
+        if (ctx) {
+          const dest = ctx.createMediaStreamDestination();
+          exportAudioSrc = ctx.createBufferSource();
+          exportAudioSrc.buffer = liveAudioBuffer;
+          exportAudioSrc.connect(dest);
+          exportAudioSrc.start(0, 0);
+          finalStream = new MediaStream([
+            ...stream.getVideoTracks(),
+            ...dest.stream.getAudioTracks()
+          ]);
+        }
+      }
+
+      const mimeCandidates = [
+        'video/mp4;codecs=avc1,mp4a.40.2',
+        'video/mp4',
+        'video/webm;codecs=vp9,opus',
+        'video/webm'
+      ];
+      const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || '';
+      const chunks = [];
+      const recorder = new MediaRecorder(finalStream, {
+        mimeType,
+        videoBitsPerSecond: 12_000_000
+      });
+
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunks.push(e.data);
+      };
 
       const wasPlaying = state.isPlaying;
-      setPlaying(false);
       stopLiveAudio();
       state.isExporting = true;
       state.cancelExportRequested = false;
 
-      const { width, height, fps, duration } = state;
-      const totalFrames = getTotalFrames();
-
       el.exportModal.classList.remove('hidden');
       el.exportModal.classList.add('flex');
+      el.exportSubtext.textContent = liveAudioBuffer
+        ? 'Recording exact viewport + SFX…'
+        : 'Recording exact viewport…';
       el.exportProgressBar.style.width = '0%';
       el.exportPercent.textContent = '0%';
-      el.exportFrameCounter.textContent = `0 / ${totalFrames} frames`;
-      el.exportSubtext.textContent = 'Checking for SFX audio…';
+      el.exportFrameCounter.textContent = `0.0s / ${state.duration.toFixed(1)}s`;
 
-      const sfx = await requestSfxBuffer(duration);
-      const canEncodeAudio =
-        sfx && !sfx.none && !sfx.error &&
-        typeof AudioEncoder !== 'undefined' &&
-        typeof AudioData !== 'undefined';
+      // Start playback deterministically from t = 0
+      state.currentTime = 0;
+      sendTimeToSandbox(0);
+      updateTimelineUI();
+      setPlaying(false);
 
-      let audioConfig = null;
-      if (canEncodeAudio) {
-        try {
-          const support = await AudioEncoder.isConfigSupported({
-            codec: 'mp4a.40.2',
-            sampleRate: sfx.sampleRate,
-            numberOfChannels: Math.min(2, sfx.numberOfChannels),
-            bitrate: 128000
-          });
-          if (support.supported) {
-            audioConfig = {
-              codec: 'mp4a.40.2',
-              sampleRate: sfx.sampleRate,
-              numberOfChannels: Math.min(2, sfx.numberOfChannels),
-              bitrate: 128000
-            };
-          }
-        } catch (_) {}
-      }
+      recorder.start(100);
+      const startWall = performance.now();
+      const durationMs = state.duration * 1000;
 
-      el.exportSubtext.textContent = audioConfig
-        ? `${width}×${height} • ${fps} FPS • AAC Audio`
-        : `${width}×${height} • ${fps} FPS • Video only`;
-
-      const offscreen = document.createElement('canvas');
-      offscreen.width = width;
-      offscreen.height = height;
-      const offCtx = offscreen.getContext('2d');
-
-      try {
-        const muxerOptions = {
-          target: new Mp4Muxer.ArrayBufferTarget(),
-          video: { codec: 'avc', width, height },
-          fastStart: 'in-memory'
-        };
-        if (audioConfig) {
-          muxerOptions.audio = {
-            codec: 'aac',
-            sampleRate: audioConfig.sampleRate,
-            numberOfChannels: audioConfig.numberOfChannels
-          };
-        }
-
-        const muxer = new Mp4Muxer.Muxer(muxerOptions);
-
-        let encoderError = null;
-        const videoEncoder = new VideoEncoder({
-          output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
-          error: (e) => { encoderError = e; }
-        });
-
-        const bitrate = Math.round(width * height * fps * 0.22);
-        const codecs = ['avc1.640033', 'avc1.4d0032', 'avc1.420034', 'avc1.42E01F'];
-        let selectedCodec = codecs[0];
-        for (const candidate of codecs) {
-          const support = await VideoEncoder.isConfigSupported({ codec: candidate, width, height, bitrate, framerate: fps });
-          if (support.supported) { selectedCodec = candidate; break; }
-        }
-        videoEncoder.configure({ codec: selectedCodec, width, height, bitrate, framerate: fps });
-
-        if (audioConfig) {
-          const audioEncoder = new AudioEncoder({
-            output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
-            error: (e) => { encoderError = e; }
-          });
-          audioEncoder.configure(audioConfig);
-
-          const chCount = audioConfig.numberOfChannels;
-          const totalSamples = sfx.length;
-          const chunkSize = 1024;
-          const chArrays = sfx.channels.slice(0, chCount).map((buf) => new Float32Array(buf));
-
-          for (let offset = 0; offset < totalSamples; offset += chunkSize) {
-            const len = Math.min(chunkSize, totalSamples - offset);
-            const planar = new Float32Array(len * chCount);
-            for (let c = 0; c < chCount; c++) {
-              planar.set(chArrays[c].subarray(offset, offset + len), c * len);
-            }
-            const audioData = new AudioData({
-              format: 'f32-planar',
-              sampleRate: audioConfig.sampleRate,
-              numberOfFrames: len,
-              numberOfChannels: chCount,
-              timestamp: Math.round((offset / audioConfig.sampleRate) * 1_000_000),
-              data: planar
-            });
-            audioEncoder.encode(audioData);
-            audioData.close();
-          }
-          await audioEncoder.flush();
-          audioEncoder.close();
-        }
-
-        for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
-          if (state.cancelExportRequested) throw new Error('CANCELLED');
-          if (encoderError) throw encoderError;
-
-          const t = frameIdx / fps;
+      // Drive animation in real time locked to recording clock
+      await new Promise((resolve) => {
+        function tick() {
+          const elapsed = performance.now() - startWall;
+          const t = Math.min(state.duration, elapsed / 1000);
           state.currentTime = t;
+          sendTimeToSandbox(t);
           updateTimelineUI();
 
-          const captured = await requestCapturedFrame(t);
-          const img = await loadImageFromDataUrl(captured.dataUrl);
-
-          offCtx.clearRect(0, 0, width, height);
-          offCtx.drawImage(img, 0, 0, width, height);
-
-          const videoFrame = new VideoFrame(offscreen, {
-            timestamp: Math.round((frameIdx * 1_000_000) / fps),
-            duration: Math.round(1_000_000 / fps)
-          });
-
-          videoEncoder.encode(videoFrame, { keyFrame: frameIdx % (fps * 2) === 0 });
-          videoFrame.close();
-
-          if (videoEncoder.encodeQueueSize > 8) await videoEncoder.flush();
-
-          const pct = Math.round(((frameIdx + 1) / totalFrames) * 100);
+          const pct = Math.min(100, Math.round((elapsed / durationMs) * 100));
           el.exportProgressBar.style.width = `${pct}%`;
           el.exportPercent.textContent = `${pct}%`;
-          el.exportFrameCounter.textContent = `${frameIdx + 1} / ${totalFrames} frames`;
+          el.exportFrameCounter.textContent = `${t.toFixed(1)}s / ${state.duration.toFixed(1)}s`;
+
+          if (elapsed >= durationMs || state.cancelExportRequested) {
+            resolve();
+            return;
+          }
+          requestAnimationFrame(tick);
         }
+        requestAnimationFrame(tick);
+      });
 
-        el.exportSubtext.textContent = 'Finalizing MP4…';
-        await videoEncoder.flush();
-        videoEncoder.close();
-        muxer.finalize();
-
-        const blob = new Blob([muxer.target.buffer], { type: 'video/mp4' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `threejs-artifact-${width}x${height}-${fps}fps.mp4`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 10000);
-        showToast(audioConfig ? 'MP4 with SFX downloaded' : 'MP4 downloaded (video only)');
-      } catch (err) {
-        if (err.message === 'CANCELLED') showToast('Export cancelled');
-        else { showError(`Export failed: ${err.message}`); showToast('Export failed — see console'); }
-      } finally {
-        state.isExporting = false;
-        el.exportModal.classList.add('hidden');
-        el.exportModal.classList.remove('flex');
-        if (wasPlaying) setPlaying(true);
+      if (exportAudioSrc) {
+        try { exportAudioSrc.stop(); } catch (_) {}
       }
+      recorder.stop();
+      await new Promise((resolve) => { recorder.onstop = resolve; });
+      stream.getTracks().forEach((t) => t.stop());
+
+      el.exportModal.classList.add('hidden');
+      el.exportModal.classList.remove('flex');
+      state.isExporting = false;
+      if (wasPlaying) setPlaying(true);
+
+      if (state.cancelExportRequested) {
+        showToast('Export canceled');
+        return;
+      }
+
+      const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
+      const blob = new Blob(chunks, { type: mimeType || 'video/webm' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `threejs-artifact-${state.width}x${state.height}-${state.fps}fps.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      showToast(`Exported viewport (${ext.toUpperCase()})`);
     }
 
     // =========================================================================
@@ -1234,7 +1040,7 @@ ${trimmed}
       if (!showCode) {
         el.mobileTabStage.className = 'min-h-9 px-3 rounded-md text-xs font-semibold bg-[#48484A] text-[#FFFFFF] flex items-center justify-center transition';
         el.mobileTabCode.className = 'min-h-9 px-3 rounded-md text-xs font-medium text-[#AEAEB2] hover:text-[#FFFFFF] flex items-center justify-center transition';
-        requestAnimationFrame(() => { fitStageToContainer(); sendTimeToSandbox(state.currentTime, false); });
+        requestAnimationFrame(() => { fitStageToContainer(); sendTimeToSandbox(state.currentTime); });
       } else {
         el.mobileTabCode.className = 'min-h-9 px-3 rounded-md text-xs font-semibold bg-[#48484A] text-[#FFFFFF] flex items-center justify-center transition';
         el.mobileTabStage.className = 'min-h-9 px-3 rounded-md text-xs font-medium text-[#AEAEB2] hover:text-[#FFFFFF] flex items-center justify-center transition';
@@ -1374,7 +1180,7 @@ ${trimmed}
       } catch (_) { showToast('Unable to copy share link'); }
     });
 
-    el.exportMp4Btn.addEventListener('click', exportDeterministicMp4);
+    el.exportMp4Btn.addEventListener('click', exportNativeViewport);
     el.cancelExportBtn.addEventListener('click', () => { state.cancelExportRequested = true; });
     el.playPauseBtn.addEventListener('click', () => setPlaying(!state.isPlaying));
 
@@ -1392,7 +1198,7 @@ ${trimmed}
     el.timelineSlider.addEventListener('input', () => {
       setPlaying(false);
       state.currentTime = (Number(el.timelineSlider.value) || 0) / state.fps;
-      sendTimeToSandbox(state.currentTime, false);
+      sendTimeToSandbox(state.currentTime);
       updateTimelineUI();
     });
 
