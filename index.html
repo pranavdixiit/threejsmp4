@@ -58,6 +58,40 @@
       background-size: 22px 22px;
     }
 
+    /* Fullscreen clean recording mode */
+    body.stage-fullscreen header,
+    body.stage-fullscreen nav,
+    body.stage-fullscreen #editorPane,
+    body.stage-fullscreen footer {
+      display: none !important;
+    }
+    body.stage-fullscreen #previewPane {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 60;
+      background: #000000;
+    }
+    body.stage-fullscreen #stageContainer {
+      background: #000000;
+      background-image: none;
+      padding: 0 !important;
+    }
+    body.stage-fullscreen #aspectFrame {
+      border: none !important;
+      border-radius: 0 !important;
+    }
+
+    #fsFloatingBar {
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    #fsFloatingBar.fs-hidden {
+      opacity: 0;
+      transform: translate(-50%, 16px);
+      pointer-events: none;
+    }
+
     input[type="range"].minimal-scrubber {
       -webkit-appearance: none;
       appearance: none;
@@ -126,6 +160,13 @@
         <option value="60">60</option>
       </select>
 
+      <button id="fullscreenBtn" type="button" aria-label="Fullscreen preview" title="Fullscreen for clean screen recording" class="min-h-9 min-w-9 sm:min-w-0 sm:min-h-0 h-9 sm:h-8 px-2 sm:px-3 rounded-lg bg-[#2C2C2E] hover:bg-[#3A3A3C] border border-white/[0.08] text-xs font-medium text-[#F5F5F7] flex items-center justify-center gap-1.5 shrink-0 transition active:scale-95">
+        <svg class="w-3.5 h-3.5 text-[#30D158] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4" />
+        </svg>
+        <span class="hidden sm:inline">Fullscreen</span>
+      </button>
+
       <button id="shareBtn" type="button" aria-label="Share link" class="min-h-9 min-w-9 sm:min-w-0 sm:min-h-0 h-9 sm:h-8 px-2 sm:px-3 rounded-lg bg-[#2C2C2E] hover:bg-[#3A3A3C] border border-white/[0.08] text-xs font-medium text-[#F5F5F7] flex items-center justify-center gap-1.5 shrink-0 transition active:scale-95">
         <svg class="w-3.5 h-3.5 text-[#98989D] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
@@ -138,7 +179,6 @@
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
         </svg>
         <span class="hidden xs:inline sm:inline">Export</span>
-        <span class="hidden sm:inline">MP4</span>
       </button>
     </div>
   </header>
@@ -232,10 +272,23 @@
             <iframe id="sandboxFrame" sandbox="allow-scripts allow-same-origin" width="1080" height="1920" class="w-full h-full border-0 block bg-[#000000]" title="Three.js Artifact Preview"></iframe>
           </div>
         </div>
+
+        <!-- Minimal floating controls inside Fullscreen (auto-hides for clean recording) -->
+        <div id="fsFloatingBar" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[70] flex items-center gap-2 px-3 py-2 rounded-full bg-[#1C1C1E]/90 backdrop-blur-md border border-white/[0.14]">
+          <button id="fsRestartBtn" type="button" class="px-3 py-1.5 rounded-full bg-[#2C2C2E] hover:bg-[#3A3A3C] text-xs font-medium text-[#F5F5F7] transition">
+            Restart
+          </button>
+          <button id="fsPlayPauseBtn" type="button" class="px-3 py-1.5 rounded-full bg-[#0A84FF] hover:bg-[#409CFF] text-xs font-semibold text-[#FFFFFF] transition">
+            Pause
+          </button>
+          <button id="fsExitBtn" type="button" class="px-3 py-1.5 rounded-full bg-[#2C2C2E] hover:bg-[#FF453A]/80 text-xs font-medium text-[#F5F5F7] transition">
+            Exit
+          </button>
+        </div>
       </div>
 
       <!-- Playback Bar -->
-      <footer class="min-h-13 py-2 sm:py-2.5 px-3 sm:px-5 border-t border-white/[0.08] bg-[#1C1C1E]/95 backdrop-blur-md flex items-center gap-2.5 sm:gap-3.5 shrink-0">
+      <footer class="min-h-13 py-2 sm:py-2.5 px-3 sm:px-5 border-t border-white/[0.08] bg-[#1C1C1E]/95 backdrop-blur-md flex items-center gap-2 sm:gap-3.5 shrink-0">
         <button id="playPauseBtn" type="button" class="w-9 h-9 sm:w-8 sm:h-8 rounded-lg bg-[#2C2C2E] hover:bg-[#3A3A3C] border border-white/[0.08] text-[#F5F5F7] flex items-center justify-center shrink-0 transition active:scale-95" title="Play / Pause" aria-label="Play or pause animation">
           <svg id="playIcon" class="w-3.5 h-3.5 hidden ml-0.5" fill="currentColor" viewBox="0 0 20 20">
             <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z" />
@@ -270,19 +323,19 @@
   </main>
 
   <!-- Toast -->
-  <div id="toastBanner" class="fixed bottom-16 right-5 z-50 translate-y-4 opacity-0 transition-all duration-200 pointer-events-none">
+  <div id="toastBanner" class="fixed bottom-16 right-5 z-[80] translate-y-4 opacity-0 transition-all duration-200 pointer-events-none">
     <div id="toastMessage" class="px-3.5 py-2 rounded-lg bg-[#2C2C2E] border border-white/[0.12] text-xs font-medium text-[#F5F5F7]">
       Ready
     </div>
   </div>
 
   <!-- Export Progress Modal -->
-  <div id="exportModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+  <div id="exportModal" class="fixed inset-0 z-[90] hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
     <div class="w-full max-w-sm rounded-2xl bg-[#1C1C1E] border border-white/[0.1] p-6 space-y-4">
       <div class="flex items-center justify-between">
         <div>
-          <h2 class="text-sm font-semibold text-[#F5F5F7]">Recording Viewport</h2>
-          <p id="exportSubtext" class="text-xs text-[#98989D] mt-0.5">Capturing exact pixels + SFX…</p>
+          <h2 class="text-sm font-semibold text-[#F5F5F7]">Exporting Video</h2>
+          <p id="exportSubtext" class="text-xs text-[#98989D] mt-0.5">Preparing render…</p>
         </div>
         <span id="exportPercent" class="text-sm font-mono font-semibold text-[#0A84FF]">0%</span>
       </div>
@@ -292,6 +345,22 @@
       <div class="flex items-center justify-between text-xs font-mono text-[#98989D]">
         <span id="exportFrameCounter">0.0s / 8.0s</span>
         <button id="cancelExportBtn" type="button" class="text-[#0A84FF] hover:text-[#F5F5F7] font-sans font-medium transition">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Exported Video Preview Modal (Mobile & Desktop) -->
+  <div id="videoPreviewModal" class="fixed inset-0 z-[95] hidden items-center justify-center bg-black/85 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-2xl bg-[#1C1C1E] border border-white/[0.12] p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <span class="text-sm font-semibold text-[#F5F5F7]">Export Ready</span>
+        <button id="closePreviewModalBtn" type="button" class="w-8 h-8 rounded-lg bg-[#2C2C2E] hover:bg-[#3A3A3C] text-[#F5F5F7] flex items-center justify-center text-xs">✕</button>
+      </div>
+      <video id="exportedVideoEl" controls playsinline class="w-full max-h-[60dvh] rounded-lg bg-[#000000]"></video>
+      <div class="flex items-center justify-end gap-2">
+        <button id="downloadExportBtn" type="button" class="px-4 py-2 rounded-lg bg-[#0A84FF] hover:bg-[#409CFF] text-xs font-semibold text-[#FFFFFF] transition">
+          Download Video
+        </button>
       </div>
     </div>
   </div>
@@ -387,18 +456,22 @@
       currentTime: 0,
       isPlaying: true,
       isMuted: false,
+      isFullscreen: false,
       isExporting: false,
       cancelExportRequested: false,
       editorVisible: true,
       mobileView: 'stage',
       lastRafTime: performance.now(),
       pendingSfxResolve: null,
-      errors: []
+      errors: [],
+      lastExportUrl: null,
+      lastExportFilename: 'artifact.mp4'
     };
 
     let liveAudioCtx = null;
     let liveAudioBuffer = null;
     let liveAudioSource = null;
+    let fsHideTimer = null;
 
     const el = {
       toggleEditorBtn: document.getElementById('toggleEditorBtn'),
@@ -411,6 +484,11 @@
       previewPane: document.getElementById('previewPane'),
       resolutionSelect: document.getElementById('resolutionSelect'),
       fpsSelect: document.getElementById('fpsSelect'),
+      fullscreenBtn: document.getElementById('fullscreenBtn'),
+      fsFloatingBar: document.getElementById('fsFloatingBar'),
+      fsRestartBtn: document.getElementById('fsRestartBtn'),
+      fsPlayPauseBtn: document.getElementById('fsPlayPauseBtn'),
+      fsExitBtn: document.getElementById('fsExitBtn'),
       shareBtn: document.getElementById('shareBtn'),
       exportMp4Btn: document.getElementById('exportMp4Btn'),
       htmlFileInput: document.getElementById('htmlFileInput'),
@@ -446,8 +524,82 @@
       exportPercent: document.getElementById('exportPercent'),
       exportProgressBar: document.getElementById('exportProgressBar'),
       exportFrameCounter: document.getElementById('exportFrameCounter'),
-      cancelExportBtn: document.getElementById('cancelExportBtn')
+      cancelExportBtn: document.getElementById('cancelExportBtn'),
+      videoPreviewModal: document.getElementById('videoPreviewModal'),
+      exportedVideoEl: document.getElementById('exportedVideoEl'),
+      downloadExportBtn: document.getElementById('downloadExportBtn'),
+      closePreviewModalBtn: document.getElementById('closePreviewModalBtn')
     };
+
+    // =========================================================================
+    // FULLSCREEN CLEAN RECORDING MODE
+    // =========================================================================
+    function showFsControlsTemporarily() {
+      if (!state.isFullscreen) return;
+      el.fsFloatingBar.classList.remove('fs-hidden');
+      clearTimeout(fsHideTimer);
+      fsHideTimer = setTimeout(() => {
+        if (state.isFullscreen) el.fsFloatingBar.classList.add('fs-hidden');
+      }, 2400);
+    }
+
+    async function enterFullscreen() {
+      state.isFullscreen = true;
+      document.body.classList.add('stage-fullscreen');
+      el.fsFloatingBar.classList.remove('hidden');
+      el.fsFloatingBar.classList.add('fs-hidden');
+      try {
+        if (document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen();
+        }
+      } catch (_) {}
+      requestAnimationFrame(() => {
+        fitStageToContainer();
+        sendTimeToSandbox(state.currentTime);
+      });
+      showToast('Tap screen for controls • Ready to screen record');
+    }
+
+    async function exitFullscreen() {
+      state.isFullscreen = false;
+      clearTimeout(fsHideTimer);
+      document.body.classList.remove('stage-fullscreen');
+      el.fsFloatingBar.classList.add('hidden');
+      el.fsFloatingBar.classList.remove('fs-hidden');
+      try {
+        if (document.fullscreenElement && document.exitFullscreen) {
+          await document.exitFullscreen();
+        }
+      } catch (_) {}
+      requestAnimationFrame(() => {
+        fitStageToContainer();
+        sendTimeToSandbox(state.currentTime);
+      });
+    }
+
+    el.fullscreenBtn.addEventListener('click', enterFullscreen);
+    el.fsExitBtn.addEventListener('click', (e) => { e.stopPropagation(); exitFullscreen(); });
+    el.fsRestartBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.currentTime = 0;
+      sendTimeToSandbox(0);
+      updateTimelineUI();
+      setPlaying(true);
+      showFsControlsTemporarily();
+    });
+    el.fsPlayPauseBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setPlaying(!state.isPlaying);
+      showFsControlsTemporarily();
+    });
+    el.stageContainer.addEventListener('pointerdown', () => {
+      if (state.isFullscreen) showFsControlsTemporarily();
+    });
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement && state.isFullscreen) {
+        exitFullscreen();
+      }
+    });
 
     // =========================================================================
     // LIVE WEB AUDIO SFX PREVIEW
@@ -538,6 +690,7 @@
       state.isPlaying = Boolean(playing);
       el.playIcon.classList.toggle('hidden', state.isPlaying);
       el.pauseIcon.classList.toggle('hidden', !state.isPlaying);
+      el.fsPlayPauseBtn.textContent = state.isPlaying ? 'Pause' : 'Play';
       state.lastRafTime = performance.now();
       if (state.isPlaying) {
         ensureAudioContext();
@@ -551,7 +704,7 @@
       const rect = el.stageContainer.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
 
-      const pad = window.innerWidth < 640 ? 24 : 48;
+      const pad = state.isFullscreen ? 0 : (window.innerWidth < 640 ? 24 : 48);
       const availW = Math.max(120, rect.width - pad);
       const availH = Math.max(120, rect.height - pad);
       const scale = Math.min(availW / state.width, availH / state.height);
@@ -582,7 +735,7 @@
     }
 
     // =========================================================================
-    // LIGHTWEIGHT SANDBOX BRIDGE (Zero html2canvas)
+    // LIGHTWEIGHT SANDBOX BRIDGE
     // =========================================================================
     function buildSandboxedDocument(rawCode) {
       const trimmed = rawCode.trim();
@@ -722,7 +875,7 @@ ${trimmed}
       clearTimeout(showToast._timer);
       showToast._timer = setTimeout(() => {
         el.toastBanner.classList.add('translate-y-4', 'opacity-0');
-      }, 2400);
+      }, 2600);
     }
 
     function showError(text) {
@@ -850,43 +1003,50 @@ ${trimmed}
     });
 
     // =========================================================================
-    // NATIVE VIEWPORT CAPTURE EXPORT (Exact Browser Pixels + Embedded SFX)
+    // SMART EXPORT: Native Capture (PC) + High-Bitrate Canvas Composite (Android)
     // =========================================================================
-    async function exportNativeViewport() {
-      if (state.isExporting) return;
+    function openExportPreview(blob, filename) {
+      if (state.lastExportUrl) URL.revokeObjectURL(state.lastExportUrl);
+      const url = URL.createObjectURL(blob);
+      state.lastExportUrl = url;
+      state.lastExportFilename = filename;
+      el.exportedVideoEl.src = url;
+      el.videoPreviewModal.classList.remove('hidden');
+      el.videoPreviewModal.classList.add('flex');
+    }
 
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-        showToast('Native capture requires Chrome, Edge, or desktop Chromium');
+    el.downloadExportBtn.addEventListener('click', () => {
+      if (!state.lastExportUrl) return;
+      const a = document.createElement('a');
+      a.href = state.lastExportUrl;
+      a.download = state.lastExportFilename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast('Download started');
+    });
+
+    el.closePreviewModalBtn.addEventListener('click', () => {
+      el.videoPreviewModal.classList.add('hidden');
+      el.videoPreviewModal.classList.remove('flex');
+      el.exportedVideoEl.pause();
+    });
+
+    async function exportAndroidCanvasStream() {
+      const doc = el.sandboxFrame.contentDocument;
+      const canvases = doc ? Array.from(doc.querySelectorAll('canvas')).filter((c) => c.width > 0 && c.height > 0) : [];
+      if (!canvases.length) {
+        showToast('No canvas found — use Fullscreen + Screen Record');
         return;
       }
 
-      let stream;
-      try {
-        stream = await navigator.mediaDevices.getDisplayMedia({
-          video: {
-            frameRate: state.fps,
-            displaySurface: 'browser'
-          },
-          audio: false,
-          preferCurrentTab: true
-        });
-      } catch (_) {
-        showToast('Capture canceled');
-        return;
-      }
+      const out = document.createElement('canvas');
+      out.width = state.width;
+      out.height = state.height;
+      const outCtx = out.getContext('2d', { alpha: false });
+      const canvasStream = out.captureStream(state.fps);
 
-      const videoTrack = stream.getVideoTracks()[0];
-
-      // Crop strictly to the preview stage (#aspectFrame) when supported
-      if (window.CropTarget && typeof videoTrack.cropTo === 'function') {
-        try {
-          const target = await CropTarget.fromElement(el.aspectFrame);
-          await videoTrack.cropTo(target);
-        } catch (_) {}
-      }
-
-      // Mix synthesized SFX AudioBuffer into the recorded stream
-      let finalStream = stream;
+      let finalStream = canvasStream;
       let exportAudioSrc = null;
       if (liveAudioBuffer) {
         const ctx = ensureAudioContext();
@@ -897,7 +1057,7 @@ ${trimmed}
           exportAudioSrc.connect(dest);
           exportAudioSrc.start(0, 0);
           finalStream = new MediaStream([
-            ...stream.getVideoTracks(),
+            ...canvasStream.getVideoTracks(),
             ...dest.stream.getAudioTracks()
           ]);
         }
@@ -907,6 +1067,7 @@ ${trimmed}
         'video/mp4;codecs=avc1,mp4a.40.2',
         'video/mp4',
         'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp8,opus',
         'video/webm'
       ];
       const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || '';
@@ -915,7 +1076,6 @@ ${trimmed}
         mimeType,
         videoBitsPerSecond: 12_000_000
       });
-
       recorder.ondataavailable = (e) => {
         if (e.data && e.data.size > 0) chunks.push(e.data);
       };
@@ -928,23 +1088,20 @@ ${trimmed}
       el.exportModal.classList.remove('hidden');
       el.exportModal.classList.add('flex');
       el.exportSubtext.textContent = liveAudioBuffer
-        ? 'Recording exact viewport + SFX…'
-        : 'Recording exact viewport…';
+        ? 'Exporting canvas + SFX (mobile)…'
+        : 'Exporting canvas (mobile)…';
       el.exportProgressBar.style.width = '0%';
       el.exportPercent.textContent = '0%';
-      el.exportFrameCounter.textContent = `0.0s / ${state.duration.toFixed(1)}s`;
 
-      // Start playback deterministically from t = 0
       state.currentTime = 0;
       sendTimeToSandbox(0);
       updateTimelineUI();
       setPlaying(false);
-
       recorder.start(100);
+
       const startWall = performance.now();
       const durationMs = state.duration * 1000;
 
-      // Drive animation in real time locked to recording clock
       await new Promise((resolve) => {
         function tick() {
           const elapsed = performance.now() - startWall;
@@ -952,6 +1109,12 @@ ${trimmed}
           state.currentTime = t;
           sendTimeToSandbox(t);
           updateTimelineUI();
+
+          outCtx.fillStyle = '#000000';
+          outCtx.fillRect(0, 0, out.width, out.height);
+          for (const c of canvases) {
+            outCtx.drawImage(c, 0, 0, out.width, out.height);
+          }
 
           const pct = Math.min(100, Math.round((elapsed / durationMs) * 100));
           el.exportProgressBar.style.width = `${pct}%`;
@@ -972,7 +1135,6 @@ ${trimmed}
       }
       recorder.stop();
       await new Promise((resolve) => { recorder.onstop = resolve; });
-      stream.getTracks().forEach((t) => t.stop());
 
       el.exportModal.classList.add('hidden');
       el.exportModal.classList.remove('flex');
@@ -986,15 +1148,131 @@ ${trimmed}
 
       const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
       const blob = new Blob(chunks, { type: mimeType || 'video/webm' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `threejs-artifact-${state.width}x${state.height}-${state.fps}fps.${ext}`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
-      showToast(`Exported viewport (${ext.toUpperCase()})`);
+      openExportPreview(blob, `threejs-artifact-${state.width}x${state.height}-${state.fps}fps.${ext}`);
+    }
+
+    async function exportSmart() {
+      if (state.isExporting) return;
+
+      // PC / Desktop Chromium: native getDisplayMedia + CropTarget exact viewport capture
+      if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
+        let stream;
+        try {
+          stream = await navigator.mediaDevices.getDisplayMedia({
+            video: { frameRate: state.fps, displaySurface: 'browser' },
+            audio: false,
+            preferCurrentTab: true
+          });
+        } catch (_) {
+          showToast('Capture canceled');
+          return;
+        }
+
+        const videoTrack = stream.getVideoTracks()[0];
+        if (window.CropTarget && typeof videoTrack.cropTo === 'function') {
+          try {
+            const target = await CropTarget.fromElement(el.aspectFrame);
+            await videoTrack.cropTo(target);
+          } catch (_) {}
+        }
+
+        let finalStream = stream;
+        let exportAudioSrc = null;
+        if (liveAudioBuffer) {
+          const ctx = ensureAudioContext();
+          if (ctx) {
+            const dest = ctx.createMediaStreamDestination();
+            exportAudioSrc = ctx.createBufferSource();
+            exportAudioSrc.buffer = liveAudioBuffer;
+            exportAudioSrc.connect(dest);
+            exportAudioSrc.start(0, 0);
+            finalStream = new MediaStream([
+              ...stream.getVideoTracks(),
+              ...dest.stream.getAudioTracks()
+            ]);
+          }
+        }
+
+        const mimeCandidates = [
+          'video/mp4;codecs=avc1,mp4a.40.2',
+          'video/mp4',
+          'video/webm;codecs=vp9,opus',
+          'video/webm'
+        ];
+        const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || '';
+        const chunks = [];
+        const recorder = new MediaRecorder(finalStream, { mimeType, videoBitsPerSecond: 12_000_000 });
+        recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+
+        const wasPlaying = state.isPlaying;
+        stopLiveAudio();
+        state.isExporting = true;
+        state.cancelExportRequested = false;
+
+        el.exportModal.classList.remove('hidden');
+        el.exportModal.classList.add('flex');
+        el.exportSubtext.textContent = liveAudioBuffer
+          ? 'Recording exact viewport + SFX…'
+          : 'Recording exact viewport…';
+        el.exportProgressBar.style.width = '0%';
+        el.exportPercent.textContent = '0%';
+
+        state.currentTime = 0;
+        sendTimeToSandbox(0);
+        updateTimelineUI();
+        setPlaying(false);
+        recorder.start(100);
+
+        const startWall = performance.now();
+        const durationMs = state.duration * 1000;
+
+        await new Promise((resolve) => {
+          function tick() {
+            const elapsed = performance.now() - startWall;
+            const t = Math.min(state.duration, elapsed / 1000);
+            state.currentTime = t;
+            sendTimeToSandbox(t);
+            updateTimelineUI();
+
+            const pct = Math.min(100, Math.round((elapsed / durationMs) * 100));
+            el.exportProgressBar.style.width = `${pct}%`;
+            el.exportPercent.textContent = `${pct}%`;
+            el.exportFrameCounter.textContent = `${t.toFixed(1)}s / ${state.duration.toFixed(1)}s`;
+
+            if (elapsed >= durationMs || state.cancelExportRequested) {
+              resolve();
+              return;
+            }
+            requestAnimationFrame(tick);
+          }
+          requestAnimationFrame(tick);
+        });
+
+        if (exportAudioSrc) {
+          try { exportAudioSrc.stop(); } catch (_) {}
+        }
+        recorder.stop();
+        await new Promise((resolve) => { recorder.onstop = resolve; });
+        stream.getTracks().forEach((t) => t.stop());
+
+        el.exportModal.classList.add('hidden');
+        el.exportModal.classList.remove('flex');
+        state.isExporting = false;
+        if (wasPlaying) setPlaying(true);
+
+        if (state.cancelExportRequested) {
+          showToast('Export canceled');
+          return;
+        }
+
+        const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
+        const blob = new Blob(chunks, { type: mimeType || 'video/webm' });
+        openExportPreview(blob, `threejs-artifact-${state.width}x${state.height}-${state.fps}fps.${ext}`);
+        return;
+      }
+
+      // Android Chrome fallback: high-bitrate canvas stream + SFX
+      await exportAndroidCanvasStream();
     }
 
     // =========================================================================
@@ -1049,6 +1327,10 @@ ${trimmed}
     }
 
     function syncResponsivePanels() {
+      if (state.isFullscreen) {
+        requestAnimationFrame(fitStageToContainer);
+        return;
+      }
       if (window.innerWidth >= 1024) {
         el.editorPane.classList.remove('flex');
         el.previewPane.classList.remove('hidden');
@@ -1180,7 +1462,7 @@ ${trimmed}
       } catch (_) { showToast('Unable to copy share link'); }
     });
 
-    el.exportMp4Btn.addEventListener('click', exportNativeViewport);
+    el.exportMp4Btn.addEventListener('click', exportSmart);
     el.cancelExportBtn.addEventListener('click', () => { state.cancelExportRequested = true; });
     el.playPauseBtn.addEventListener('click', () => setPlaying(!state.isPlaying));
 
