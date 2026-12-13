@@ -382,207 +382,6 @@
       mobileView: 'stage',
       lastRafTime: performance.now(),
       pendingFrameResolve: null,
-      pendingSfxResolve: nve:scale-95" title="Run code (Ctrl/Cmd + Enter)">
-            Run Code
-          </button>
-        </div>
-      </div>
-
-      <!-- Code Textarea -->
-      <textarea
-        id="codeEditor"
-        class="artifact-editor flex-1 w-full p-4 sm:p-5 min-h-0"
-        spellcheck="false"
-        autocomplete="off"
-        autocorrect="off"
-        autocapitalize="off"
-        placeholder="Upload an HTML file, drag & drop it here, or paste your Three.js code and click Run Code..."
-      ></textarea>
-
-      <!-- Drag-and-Drop Overlay -->
-      <div id="dropzoneOverlay" class="hidden pointer-events-none absolute inset-0 z-20 m-2 rounded-xl border-2 border-dashed border-[#0A84FF] bg-[#000000]/85 backdrop-blur-sm flex flex-col items-center justify-center gap-1.5 text-center px-4">
-        <span class="text-xs sm:text-sm font-semibold text-[#F5F5F7]">Drop HTML file to load &amp; run</span>
-        <span class="text-[11px] font-mono text-[#98989D]">.html or .htm</span>
-      </div>
-
-      <!-- Expandable, Copyable Error Console -->
-      <div id="errorBar" class="hidden bg-[#1C1214] border-t border-[#FF453A]/45 text-xs font-mono text-[#FF8A80] flex flex-col shrink-0 max-h-60">
-        <div class="px-3.5 py-2 flex items-center justify-between gap-2 border-b border-[#FF453A]/20">
-          <span class="font-sans font-semibold text-[#FF453A] flex items-center gap-2 text-xs">
-            <span id="errorCountBadge" class="inline-flex items-center justify-center px-1.5 py-0.5 rounded bg-[#FF453A]/20 text-[10px] font-mono">1</span>
-            <span>Console Errors</span>
-          </span>
-          <div class="flex items-center gap-1.5">
-            <button id="copyErrorBtn" type="button" class="px-2.5 py-1 rounded-md bg-[#FF453A]/20 hover:bg-[#FF453A]/35 text-[#F5F5F7] text-[11px] font-sans font-medium transition">
-              Copy Error
-            </button>
-            <button id="dismissErrorBtn" type="button" class="w-7 h-7 flex items-center justify-center rounded-md text-[#98989D] hover:text-[#FFFFFF] hover:bg-white/10" aria-label="Dismiss error">
-              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
-        </div>
-        <pre id="errorText" class="px-3.5 py-2.5 m-0 whitespace-pre-wrap break-words overflow-y-auto select-text leading-relaxed text-[11px]"></pre>
-      </div>
-    </section>
-
-    <!-- Right Pane: Preview Stage -->
-    <section id="previewPane" class="flex flex-1 lg:h-full flex-col min-w-0 min-h-0 bg-[#000000]">
-      <div id="stageContainer" class="flex-1 min-h-0 min-w-0 artifact-stage relative flex items-center justify-center overflow-hidden p-3 sm:p-6">
-        <div id="aspectFrame" class="relative shrink-0 rounded-xl overflow-hidden border border-white/[0.12] bg-[#000000]" style="width: 270px; height: 480px;">
-          <div id="iframeScaler" class="absolute top-0 left-0 bg-[#000000]" style="width: 1080px; height: 1920px; transform-origin: top left;">
-            <iframe id="sandboxFrame" sandbox="allow-scripts allow-same-origin" width="1080" height="1920" class="w-full h-full border-0 block bg-[#000000]" title="Three.js Artifact Preview"></iframe>
-          </div>
-        </div>
-      </div>
-
-      <!-- Playback Bar -->
-      <footer class="min-h-13 py-2 sm:py-2.5 px-3 sm:px-5 border-t border-white/[0.08] bg-[#1C1C1E]/95 backdrop-blur-md flex items-center gap-2.5 sm:gap-4 shrink-0">
-        <button id="playPauseBtn" type="button" class="w-9 h-9 sm:w-8 sm:h-8 rounded-lg bg-[#2C2C2E] hover:bg-[#3A3A3C] border border-white/[0.08] text-[#F5F5F7] flex items-center justify-center shrink-0 transition active:scale-95" title="Play / Pause" aria-label="Play or pause animation">
-          <svg id="playIcon" class="w-3.5 h-3.5 hidden ml-0.5" fill="currentColor" viewBox="0 0 20 20">
-            <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z" />
-          </svg>
-          <svg id="pauseIcon" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
-            <path d="M5.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75A.75.75 0 007.25 3h-1.5zM12.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75a.75.75 0 00-.75-.75h-1.5z" />
-          </svg>
-        </button>
-
-        <input id="timelineSlider" type="range" min="0" max="239" value="0" class="minimal-scrubber flex-1 min-w-12" aria-label="Animation timeline" />
-        <span id="timeReadout" class="text-[11px] sm:text-xs font-mono text-[#AEAEB2] whitespace-nowrap shrink-0">0.00s / 8.00s</span>
-
-        <label class="flex items-center gap-1 text-[11px] sm:text-xs text-[#98989D] shrink-0" title="Loop duration in seconds">
-          <span class="hidden md:inline">Duration</span>
-          <input id="durationInput" type="number" min="0.5" max="180" step="0.5" value="8" class="w-12 h-8 sm:h-7 px-1.5 rounded-md bg-[#2C2C2E] border border-white/[0.08] text-xs font-mono text-[#F5F5F7] text-right focus:outline-none focus:border-[#0A84FF]" />
-          <span>s</span>
-        </label>
-      </footer>
-    </section>
-  </main>
-
-  <!-- Toast -->
-  <div id="toastBanner" class="fixed bottom-16 right-5 z-50 translate-y-4 opacity-0 transition-all duration-200 pointer-events-none">
-    <div id="toastMessage" class="px-3.5 py-2 rounded-lg bg-[#2C2C2E] border border-white/[0.12] text-xs font-medium text-[#F5F5F7]">
-      Ready
-    </div>
-  </div>
-
-  <!-- Export Progress Modal -->
-  <div id="exportModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-    <div class="w-full max-w-sm rounded-2xl bg-[#1C1C1E] border border-white/[0.1] p-6 space-y-4">
-      <div class="flex items-center justify-between">
-        <div>
-          <h2 class="text-sm font-semibold text-[#F5F5F7]">Exporting MP4</h2>
-          <p id="exportSubtext" class="text-xs text-[#98989D] mt-0.5">Preparing render…</p>
-        </div>
-        <span id="exportPercent" class="text-sm font-mono font-semibold text-[#0A84FF]">0%</span>
-      </div>
-      <div class="w-full h-1.5 bg-[#3A3A3C] rounded-full overflow-hidden">
-        <div id="exportProgressBar" class="h-full bg-[#0A84FF] transition-all duration-75" style="width: 0%"></div>
-      </div>
-      <div class="flex items-center justify-between text-xs font-mono text-[#98989D]">
-        <span id="exportFrameCounter">0 / 240 frames</span>
-        <button id="cancelExportBtn" type="button" class="text-[#0A84FF] hover:text-[#F5F5F7] font-sans font-medium transition">Cancel</button>
-      </div>
-    </div>
-  </div>
-
-  <script type="module">
-    const DEFAULT_CODE = `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body { width: 100%; height: 100%; overflow: hidden; background: #000000; font-family: -apple-system, sans-serif; }
-    canvas { display: block; width: 100%; height: 100%; }
-  </style>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"><\/script>
-</head>
-<body>
-<script>
-  window.DURATION = 8.0;
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x000000);
-  scene.fog = new THREE.FogExp2(0x000000, 0.025);
-
-  const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
-  camera.position.set(0, 1.4, 16);
-
-  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.2;
-  document.body.appendChild(renderer.domElement);
-
-  scene.add(new THREE.AmbientLight(0x2c2c2e, 1.4));
-  const keyLight = new THREE.DirectionalLight(0x0A84FF, 3.0);
-  keyLight.position.set(6, 10, 8);
-  scene.add(keyLight);
-  const rimLight = new THREE.DirectionalLight(0xF5F5F7, 2.2);
-  rimLight.position.set(-8, -6, 6);
-  scene.add(rimLight);
-
-  const rings = [];
-  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
-  const ringCount = 26;
-  const colA = new THREE.Color(0x0A84FF);
-  const colB = new THREE.Color(0x64D2FF);
-
-  for (let i = 0; i < ringCount; i++) {
-    const ratio = i / (ringCount - 1);
-    const radius = 2.4 + Math.sin(ratio * Math.PI) * 1.4;
-    const mat = new THREE.MeshStandardMaterial({
-      color: colA.clone().lerp(colB, ratio),
-      metalness: 0.82,
-      roughness: 0.22,
-    });
-    const mesh = new THREE.Mesh(boxGeo, mat);
-    mesh.position.y = (ratio - 0.5) * 11;
-    mesh.scale.set(radius, 0.26, radius);
-    scene.add(mesh);
-    rings.push({ mesh, ratio, baseRadius: radius });
-  }
-
-  window.renderAt = function(t) {
-    const theta = ((t % window.DURATION) / window.DURATION) * Math.PI * 2;
-    camera.position.x = Math.sin(theta) * 2.1;
-    camera.position.y = Math.cos(theta) * 1.1;
-    camera.lookAt(0, 0, 0);
-    for (let i = 0; i < rings.length; i++) {
-      const { mesh, ratio, baseRadius } = rings[i];
-      const wave = Math.sin(theta * 2 - ratio * Math.PI * 3);
-      mesh.rotation.y = theta + wave * 0.65;
-      const pulse = 1 + wave * 0.15;
-      mesh.scale.set(baseRadius * pulse, 0.26, baseRadius * pulse);
-    }
-    renderer.render(scene, camera);
-  };
-
-  window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-  });
-
-  window.renderAt(0);
-<\/script>
-</body>
-</html>`;
-
-    const state = {
-      width: 1080,
-      height: 1920,
-      fps: 30,
-      duration: 8.0,
-      currentTime: 0,
-      isPlaying: true,
-      isExporting: false,
-      cancelExportRequested: false,
-      editorVisible: true,
-      mobileView: 'stage',
-      lastRafTime: performance.now(),
-      pendingFrameResolve: null,
       pendingSfxResolve: null,
       errors: []
     };
@@ -1179,7 +978,6 @@ ${trimmed}
         }
         videoEncoder.configure({ codec: selectedCodec, width, height, bitrate, framerate: fps });
 
-        // Encode AAC audio track if synthesized buffer exists
         if (audioConfig) {
           const audioEncoder = new AudioEncoder({
             output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
@@ -1213,7 +1011,6 @@ ${trimmed}
           audioEncoder.close();
         }
 
-        // Encode H.264 video frames
         for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
           if (state.cancelExportRequested) throw new Error('CANCELLED');
           if (encoderError) throw encoderError;
@@ -1477,7 +1274,6 @@ ${trimmed}
       runSandbox();
       requestAnimationFrame(playbackLoop);
     })();
-    
   </script>
 </body>
 </html>
