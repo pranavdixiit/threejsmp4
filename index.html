@@ -237,13 +237,25 @@
       </div>
 
       <!-- Playback Bar -->
-      <footer class="min-h-13 py-2 sm:py-2.5 px-3 sm:px-5 border-t border-white/[0.08] bg-[#1C1C1E]/95 backdrop-blur-md flex items-center gap-2.5 sm:gap-4 shrink-0">
+      <footer class="min-h-13 py-2 sm:py-2.5 px-3 sm:px-5 border-t border-white/[0.08] bg-[#1C1C1E]/95 backdrop-blur-md flex items-center gap-2.5 sm:gap-3.5 shrink-0">
         <button id="playPauseBtn" type="button" class="w-9 h-9 sm:w-8 sm:h-8 rounded-lg bg-[#2C2C2E] hover:bg-[#3A3A3C] border border-white/[0.08] text-[#F5F5F7] flex items-center justify-center shrink-0 transition active:scale-95" title="Play / Pause" aria-label="Play or pause animation">
           <svg id="playIcon" class="w-3.5 h-3.5 hidden ml-0.5" fill="currentColor" viewBox="0 0 20 20">
             <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z" />
           </svg>
           <svg id="pauseIcon" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
             <path d="M5.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75A.75.75 0 007.25 3h-1.5zM12.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75a.75.75 0 00-.75-.75h-1.5z" />
+          </svg>
+        </button>
+
+        <!-- Mute / Unmute Audio SFX Toggle -->
+        <button id="audioToggleBtn" type="button" class="w-9 h-9 sm:w-8 sm:h-8 rounded-lg bg-[#2C2C2E] hover:bg-[#3A3A3C] border border-white/[0.08] text-[#F5F5F7] flex items-center justify-center shrink-0 transition active:scale-95" title="Toggle SFX Audio" aria-label="Mute or unmute SFX audio">
+          <svg id="audioOnIcon" class="w-3.5 h-3.5 text-[#30D158]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+          </svg>
+          <svg id="audioOffIcon" class="w-3.5 h-3.5 text-[#98989D] hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M23 9l-6 6M17 9l6 6" />
           </svg>
         </button>
 
@@ -376,6 +388,7 @@
       duration: 8.0,
       currentTime: 0,
       isPlaying: true,
+      isMuted: false,
       isExporting: false,
       cancelExportRequested: false,
       editorVisible: true,
@@ -385,6 +398,11 @@
       pendingSfxResolve: null,
       errors: []
     };
+
+    // Live Web Audio SFX Preview State
+    let liveAudioCtx = null;
+    let liveAudioBuffer = null;
+    let liveAudioSource = null;
 
     const el = {
       toggleEditorBtn: document.getElementById('toggleEditorBtn'),
@@ -419,6 +437,9 @@
       playPauseBtn: document.getElementById('playPauseBtn'),
       playIcon: document.getElementById('playIcon'),
       pauseIcon: document.getElementById('pauseIcon'),
+      audioToggleBtn: document.getElementById('audioToggleBtn'),
+      audioOnIcon: document.getElementById('audioOnIcon'),
+      audioOffIcon: document.getElementById('audioOffIcon'),
       timelineSlider: document.getElementById('timelineSlider'),
       timeReadout: document.getElementById('timeReadout'),
       durationInput: document.getElementById('durationInput'),
@@ -431,6 +452,77 @@
       exportFrameCounter: document.getElementById('exportFrameCounter'),
       cancelExportBtn: document.getElementById('cancelExportBtn')
     };
+
+    // =========================================================================
+    // LIVE AUDIO SFX PREVIEW ENGINE
+    // =========================================================================
+    function ensureAudioContext() {
+      if (!liveAudioCtx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) liveAudioCtx = new AudioCtx();
+      }
+      if (liveAudioCtx && liveAudioCtx.state === 'suspended') {
+        liveAudioCtx.resume().catch(() => {});
+      }
+      return liveAudioCtx;
+    }
+
+    function stopLiveAudio() {
+      if (liveAudioSource) {
+        try { liveAudioSource.stop(); } catch (_) {}
+        try { liveAudioSource.disconnect(); } catch (_) {}
+        liveAudioSource = null;
+      }
+    }
+
+    function startLiveAudioFrom(offsetSec) {
+      stopLiveAudio();
+      if (!liveAudioBuffer || state.isMuted || !state.isPlaying || state.isExporting) return;
+      const ctx = ensureAudioContext();
+      if (!ctx || ctx.state !== 'running') return;
+
+      const src = ctx.createBufferSource();
+      src.buffer = liveAudioBuffer;
+      src.loop = true;
+      src.loopStart = 0;
+      src.loopEnd = Math.min(liveAudioBuffer.duration, state.duration);
+      src.connect(ctx.destination);
+      const safeOffset = ((offsetSec % src.loopEnd) + src.loopEnd) % src.loopEnd;
+      src.start(0, safeOffset);
+      liveAudioSource = src;
+    }
+
+    async function loadPreviewSfx() {
+      stopLiveAudio();
+      liveAudioBuffer = null;
+      const sfx = await requestSfxBuffer(state.duration);
+      if (!sfx || sfx.none || sfx.error) return;
+
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+
+      const buf = ctx.createBuffer(sfx.numberOfChannels, sfx.length, sfx.sampleRate);
+      for (let c = 0; c < sfx.numberOfChannels; c++) {
+        buf.copyToChannel(new Float32Array(sfx.channels[c]), c);
+      }
+      liveAudioBuffer = buf;
+      if (state.isPlaying && !state.isMuted && !state.isExporting) {
+        startLiveAudioFrom(state.currentTime);
+      }
+    }
+
+    function updateMuteUI() {
+      el.audioOnIcon.classList.toggle('hidden', state.isMuted);
+      el.audioOffIcon.classList.toggle('hidden', !state.isMuted);
+    }
+
+    // Unlock audio on first user interaction anywhere in the studio
+    document.addEventListener('pointerdown', () => {
+      const ctx = ensureAudioContext();
+      if (ctx && ctx.state === 'running' && liveAudioBuffer && !liveAudioSource && state.isPlaying && !state.isMuted && !state.isExporting) {
+        startLiveAudioFrom(state.currentTime);
+      }
+    }, { passive: true });
 
     // =========================================================================
     // CORE HELPERS
@@ -452,6 +544,12 @@
       el.playIcon.classList.toggle('hidden', state.isPlaying);
       el.pauseIcon.classList.toggle('hidden', !state.isPlaying);
       state.lastRafTime = performance.now();
+      if (state.isPlaying) {
+        ensureAudioContext();
+        startLiveAudioFrom(state.currentTime);
+      } else {
+        stopLiveAudio();
+      }
     }
 
     function fitStageToContainer() {
@@ -481,13 +579,15 @@
 
     function runSandbox(preserveTime = false) {
       hideError();
+      stopLiveAudio();
+      liveAudioBuffer = null;
       if (!preserveTime) state.currentTime = 0;
       el.sandboxFrame.srcdoc = buildSandboxedDocument(el.codeEditor.value);
       updateTimelineUI();
     }
 
     // =========================================================================
-    // SANDBOX BRIDGE (Composite Capture + Zero-Size Guard + SFX Buffer Bridge)
+    // SANDBOX BRIDGE (Pixel-Matched Overlay Capture + Zero-Size Guard + SFX)
     // =========================================================================
     function buildSandboxedDocument(rawCode) {
       const trimmed = rawCode.trim();
@@ -546,19 +646,23 @@
   async function captureCompositeFrame(targetW, targetH) {
     const w = Math.max(1, Number(targetW) || window.innerWidth || 1080);
     const h = Math.max(1, Number(targetH) || window.innerHeight || 1920);
-    const viewW = Math.max(1, window.innerWidth || w);
-    const viewH = Math.max(1, window.innerHeight || h);
 
     const out = document.createElement('canvas');
     out.width = w;
     out.height = h;
     const ctx = out.getContext('2d');
 
-    const bg = window.getComputedStyle(document.body).backgroundColor;
-    ctx.fillStyle = (bg && bg !== 'rgba(0, 0, 0, 0)') ? bg : '#000000';
+    const bodyStyle = window.getComputedStyle(document.body);
+    const htmlStyle = window.getComputedStyle(document.documentElement);
+    const bg = (bodyStyle.backgroundColor && bodyStyle.backgroundColor !== 'rgba(0, 0, 0, 0)')
+      ? bodyStyle.backgroundColor
+      : (htmlStyle.backgroundColor && htmlStyle.backgroundColor !== 'rgba(0, 0, 0, 0)')
+        ? htmlStyle.backgroundColor
+        : '#000000';
+    ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
-    // 1. Draw every visible non-zero canvas
+    // 1. Draw every visible non-zero canvas at exact logical pixel coordinates
     const canvases = Array.from(document.querySelectorAll('canvas'));
     for (const c of canvases) {
       if (c.width === 0 || c.height === 0) continue;
@@ -568,37 +672,51 @@
       if (r.width === 0 || r.height === 0) continue;
       ctx.save();
       ctx.globalAlpha = Number(style.opacity) || 1;
-      const scaleX = w / viewW;
-      const scaleY = h / viewH;
+      const scaleX = w / (window.innerWidth || w);
+      const scaleY = h / (window.innerHeight || h);
       ctx.drawImage(c, r.left * scaleX, r.top * scaleY, r.width * scaleX, r.height * scaleY);
       ctx.restore();
     }
 
-    // 2. Capture HTML/CSS text & SVG overlays, skipping canvases and 0x0 nodes
+    // 2. Capture HTML/CSS text & SVG overlays at exact 1:1 logical resolution
     if (hasDomOverlays()) {
       try {
+        if (document.fonts && document.fonts.ready) {
+          await document.fonts.ready;
+        }
         const h2c = await ensureHtml2Canvas();
+        const prevBodyBg = document.body.style.background;
+        const prevHtmlBg = document.documentElement.style.background;
+        document.body.style.background = 'transparent';
+        document.documentElement.style.background = 'transparent';
+
         const overlayCanvas = await h2c(document.body, {
           backgroundColor: null,
           useCORS: true,
+          allowTaint: true,
+          foreignObjectRendering: false,
           logging: false,
-          width: viewW,
-          height: viewH,
-          windowWidth: viewW,
-          windowHeight: viewH,
-          scale: Math.max(1, w / viewW),
+          width: w,
+          height: h,
+          windowWidth: w,
+          windowHeight: h,
+          x: 0,
+          y: 0,
+          scrollX: 0,
+          scrollY: 0,
+          scale: 1,
           ignoreElements: (node) => {
             if (node.tagName === 'CANVAS') return true;
             if (node.nodeType !== 1) return false;
             const style = window.getComputedStyle(node);
             if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return true;
-            if (node !== document.body && node !== document.documentElement) {
-              const r = node.getBoundingClientRect();
-              if (r.width === 0 || r.height === 0) return true;
-            }
             return false;
           }
         });
+
+        document.body.style.background = prevBodyBg;
+        document.documentElement.style.background = prevHtmlBg;
+
         if (overlayCanvas.width > 0 && overlayCanvas.height > 0) {
           ctx.drawImage(overlayCanvas, 0, 0, w, h);
         }
@@ -803,9 +921,13 @@ ${trimmed}
       if (state.isPlaying && !state.isExporting) {
         const dt = Math.min(0.1, (now - state.lastRafTime) / 1000);
         state.lastRafTime = now;
+        const prev = state.currentTime;
         state.currentTime = (state.currentTime + dt) % state.duration;
         sendTimeToSandbox(state.currentTime, false);
         updateTimelineUI();
+        if (state.currentTime < prev && liveAudioBuffer && !state.isMuted) {
+          startLiveAudioFrom(state.currentTime);
+        }
       } else {
         state.lastRafTime = now;
       }
@@ -825,6 +947,7 @@ ${trimmed}
           updateTimelineUI();
         }
         sendTimeToSandbox(state.currentTime, false);
+        loadPreviewSfx();
       } else if (msg.type === 'FRAME_CAPTURED' && state.pendingFrameResolve) {
         const resolve = state.pendingFrameResolve;
         state.pendingFrameResolve = null;
@@ -899,6 +1022,7 @@ ${trimmed}
 
       const wasPlaying = state.isPlaying;
       setPlaying(false);
+      stopLiveAudio();
       state.isExporting = true;
       state.cancelExportRequested = false;
 
@@ -1162,6 +1286,9 @@ ${trimmed}
       state.duration = val; el.durationInput.value = val;
       if (state.currentTime > val) state.currentTime = 0;
       updateTimelineUI();
+      if (liveAudioBuffer && state.isPlaying && !state.isMuted) {
+        startLiveAudioFrom(state.currentTime);
+      }
     });
 
     el.codeEditor.addEventListener('input', () => {
@@ -1224,6 +1351,7 @@ ${trimmed}
 
     el.runBtn.addEventListener('click', () => {
       if (!el.codeEditor.value.trim()) { showToast('Paste Three.js code first'); el.codeEditor.focus(); return; }
+      ensureAudioContext();
       if (window.innerWidth < 1024) setMobileView('stage');
       runSandbox();
       showToast('Running code');
@@ -1250,6 +1378,17 @@ ${trimmed}
     el.cancelExportBtn.addEventListener('click', () => { state.cancelExportRequested = true; });
     el.playPauseBtn.addEventListener('click', () => setPlaying(!state.isPlaying));
 
+    el.audioToggleBtn.addEventListener('click', () => {
+      state.isMuted = !state.isMuted;
+      updateMuteUI();
+      if (state.isMuted) {
+        stopLiveAudio();
+      } else {
+        ensureAudioContext();
+        if (state.isPlaying) startLiveAudioFrom(state.currentTime);
+      }
+    });
+
     el.timelineSlider.addEventListener('input', () => {
       setPlaying(false);
       state.currentTime = (Number(el.timelineSlider.value) || 0) / state.fps;
@@ -1268,6 +1407,7 @@ ${trimmed}
       el.codeEditor.value = initialCode;
       el.toggleEditorLabel.textContent = 'Hide Code';
       updateLineBadge();
+      updateMuteUI();
       syncResponsivePanels();
       fitStageToContainer();
       updateTimelineUI();
