@@ -733,7 +733,7 @@
     }
 
     // =========================================================================
-    // SANDBOX BRIDGE (SVG foreignObject via html-to-image + WebGL Compositing)
+    // SANDBOX BRIDGE (Synchronous 3D WebGL Draw + Transparent SVG foreignObject)
     // =========================================================================
     function buildSandboxedDocument(rawCode) {
       const trimmed = rawCode.trim();
@@ -790,7 +790,7 @@
     });
   }
 
-  async function captureCompositeFrame(targetW, targetH) {
+  async function captureCompositeFrame(targetW, targetH, currentT) {
     const w = Math.max(1, Number(targetW) || window.innerWidth || 1080);
     const h = Math.max(1, Number(targetH) || window.innerHeight || 1920);
 
@@ -799,44 +799,43 @@
     out.height = h;
     const ctx = out.getContext('2d');
 
-    const bodyStyle = window.getComputedStyle(document.body);
-    const htmlStyle = window.getComputedStyle(document.documentElement);
-    const bg = (bodyStyle.backgroundColor && bodyStyle.backgroundColor !== 'rgba(0, 0, 0, 0)')
-      ? bodyStyle.backgroundColor
-      : (htmlStyle.backgroundColor && htmlStyle.backgroundColor !== 'rgba(0, 0, 0, 0)')
-        ? htmlStyle.backgroundColor
-        : '#000000';
-    ctx.fillStyle = bg;
+    ctx.fillStyle = '#0d1014';
     ctx.fillRect(0, 0, w, h);
 
-    // 1. Draw every visible WebGL/2D canvas
+    // Re-render synchronously right before reading the WebGL buffer
+    if (typeof window.renderAt === 'function') {
+      try { window.renderAt(currentT); } catch (_) {}
+    }
+
+    // 1. Draw every visible WebGL/2D canvas directly at full 1:1 resolution
     const canvases = Array.from(document.querySelectorAll('canvas'));
     for (const c of canvases) {
       if (c.width === 0 || c.height === 0) continue;
       const style = window.getComputedStyle(c);
       if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) continue;
-      const r = c.getBoundingClientRect();
-      if (r.width === 0 || r.height === 0) continue;
       ctx.save();
       ctx.globalAlpha = Number(style.opacity) || 1;
-      const scaleX = w / (window.innerWidth || w);
-      const scaleY = h / (window.innerHeight || h);
-      ctx.drawImage(c, r.left * scaleX, r.top * scaleY, r.width * scaleX, r.height * scaleY);
+      ctx.drawImage(c, 0, 0, w, h);
       ctx.restore();
     }
 
-    // 2. Capture HTML/CSS/SVG overlays via native SVG <foreignObject>
+    // 2. Capture HTML/CSS/SVG overlays with a strictly transparent background
     if (hasDomOverlays()) {
       try {
         if (document.fonts && document.fonts.ready) {
           await document.fonts.ready;
         }
         const hti = await ensureHtmlToImage();
+        const prevBodyBg = document.body.style.background;
+        const prevHtmlBg = document.documentElement.style.background;
+        document.body.style.background = 'transparent';
+        document.documentElement.style.background = 'transparent';
+
         const overlayCanvas = await hti.toCanvas(document.body, {
           width: w,
           height: h,
           pixelRatio: 1,
-          backgroundColor: null,
+          backgroundColor: 'rgba(0,0,0,0)',
           skipAutoScale: true,
           cacheBust: false,
           style: {
@@ -852,6 +851,10 @@
             return true;
           }
         });
+
+        document.body.style.background = prevBodyBg;
+        document.documentElement.style.background = prevHtmlBg;
+
         if (overlayCanvas.width > 0 && overlayCanvas.height > 0) {
           ctx.drawImage(overlayCanvas, 0, 0, w, h);
         }
@@ -918,7 +921,7 @@
     if (msg.capture) {
       requestAnimationFrame(async () => {
         try {
-          const dataUrl = await captureCompositeFrame(window.innerWidth, window.innerHeight);
+          const dataUrl = await captureCompositeFrame(window.innerWidth, window.innerHeight, t);
           window.parent.postMessage({ type: 'FRAME_CAPTURED', dataUrl, time: t }, '*');
         } catch (err) {
           window.parent.postMessage({ type: 'FRAME_CAPTURED', error: err.message }, '*');
