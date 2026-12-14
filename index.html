@@ -103,12 +103,12 @@
         <div class="flex items-center gap-1.5">
           <input id="htmlFileInput" type="file" accept=".html,.htm,text/html" class="hidden" />
           <button id="uploadHtmlBtn" type="button" class="px-2.5 py-1 rounded-md bg-[#2C2C2E] hover:bg-[#3A3A3C] border border-white/[0.08] text-xs text-[#F5F5F7]">Upload</button>
-          <button id="pasteRunBtn" type="button" class="px-2.5 py-1 rounded-md bg-[#2C2C2E] hover:bg-[#3A3A3C] border border-white/[0.08] text-xs text-[#F5F5F7]">Paste &amp; Run</button>
+          <button id="pasteRunBtn" type="button" class="px-2.5 py-1 rounded-md bg-[#2C2C2E] hover:bg-[#3A3A3C] border border-white/[0.08] text-xs text-[#F5F5F7]">Paste &amp; Preview</button>
           <button id="clearBtn" type="button" class="px-2.5 py-1 rounded-md text-xs text-[#98989D] hover:text-white">Clear</button>
-          <button id="runBtn" type="button" class="px-3 py-1 rounded-md bg-[#30D158] text-black text-xs font-semibold">Run Code</button>
+          <button id="previewBtn" type="button" class="px-3 py-1 rounded-md bg-[#30D158] hover:bg-[#32D74B] text-black text-xs font-semibold">Preview</button>
         </div>
       </div>
-      <textarea id="codeEditor" class="artifact-editor flex-1 w-full p-4 min-h-0" spellcheck="false" placeholder="Upload or paste your complete HTML file here..."></textarea>
+      <textarea id="codeEditor" class="artifact-editor flex-1 w-full p-4 min-h-0" spellcheck="false" placeholder="Upload or paste your complete HTML file here, then click Preview..."></textarea>
       <div id="errorBar" class="hidden bg-[#1C1214] border-t border-[#FF453A]/45 text-xs font-mono text-[#FF8A80] flex flex-col shrink-0 max-h-48">
         <div class="px-3 py-1.5 flex items-center justify-between border-b border-[#FF453A]/20">
           <span class="font-sans font-semibold text-[#FF453A]">Console Errors</span>
@@ -229,7 +229,7 @@ window.renderAt(0);
     const state = {
       width: 1080, height: 1920, fps: 30, duration: 8, currentTime: 0,
       isPlaying: true, isFullscreen: false, isExporting: false, cancelled: false,
-      editorVisible: true, mobileView: 'stage', lastRaf: performance.now(),
+      editorVisible: true, mobileView: 'stage',
       pendingFrame: null, lastExportUrl: null, lastExportName: 'short.mp4',
       info: null, errors: []
     };
@@ -273,11 +273,20 @@ window.renderAt(0);
       el.timelineSlider.value = String(Math.min(total - 1, Math.round(state.currentTime * state.fps)));
       el.timeReadout.textContent = `${state.currentTime.toFixed(2)}s / ${state.duration.toFixed(2)}s`;
     }
-    function setPlaying(p) {
-      state.isPlaying = Boolean(p);
+    function syncPlayButtons() {
       el.playPauseBtn.textContent = state.isPlaying ? '❚❚' : '▶';
       el.fsPlayPauseBtn.textContent = state.isPlaying ? 'Pause' : 'Play';
-      state.lastRaf = performance.now();
+    }
+    function setPlaying(p) {
+      state.isPlaying = Boolean(p);
+      syncPlayButtons();
+      if (!state.isExporting && el.sandboxFrame.contentWindow) {
+        if (state.isPlaying) {
+          el.sandboxFrame.contentWindow.postMessage({ src: 'se-cmd', type: 'drive', len: state.duration, startTime: state.currentTime }, '*');
+        } else {
+          el.sandboxFrame.contentWindow.postMessage({ src: 'se-cmd', type: 'pause' }, '*');
+        }
+      }
     }
     function fitStageToContainer() {
       const rect = el.stageContainer.getBoundingClientRect();
@@ -294,7 +303,7 @@ window.renderAt(0);
     }
 
     // =========================================================================
-    // SHORT EXPORTER SANDBOX BOOTSTRAP (Cached SVG foreignObject + Zero-Copy I420)
+    // SHORT EXPORTER SANDBOX BOOTSTRAP (Native In-Iframe Preview + Fast I420 Export)
     // =========================================================================
     function bootstrap(EXPORT, SRC_W, SRC_H) {
       var P = parent, V0 = 1000, XH = 'http://www.w3.org/1999/xhtml', SV = 'http://www.w3.org/2000/svg';
@@ -315,7 +324,9 @@ window.renderAt(0);
         return oGC.call(this, type, attrs);
       };
 
-      var rafCalls = 0, vnow = V0, rafQ = [], rafN = 0, hasR = false, animBorn = new WeakMap();
+      var vnow = V0, rafQ = [], rafN = 0, hasR = false, animBorn = new WeakMap();
+      var driveId = 0, driveRunning = false, lastUiSync = 0;
+
       if (EXPORT) {
         var RD = Date, E0 = RD.now();
         var VD = function() {
@@ -326,14 +337,16 @@ window.renderAt(0);
         VD.prototype = RD.prototype; VD.now = function() { return E0 + vnow - V0; };
         try { window.Date = VD; } catch (e) {}
         try { performance.now = function() { return vnow; }; } catch (e) {}
-        window.requestAnimationFrame = function(cb) { rafCalls++; rafQ.push({ id: ++rafN, cb: cb }); return rafN; };
+        window.requestAnimationFrame = function(cb) { rafQ.push({ id: ++rafN, cb: cb }); return rafN; };
         window.cancelAnimationFrame = function(id) { rafQ = rafQ.filter(function(x) { return x.id !== id; }); };
       }
 
-      setInterval(function() {
+      // Report readiness once (no heavy polling during preview)
+      var infoTimer = setInterval(function() {
         var cs = document.querySelectorAll('canvas'), a = 0;
         for (var i = 0; i < cs.length; i++) { var r = cs[i].getBoundingClientRect(); a = Math.max(a, r.width * r.height); }
         send({ type: 'info', canvases: cs.length, area: a, det: typeof window.renderAt === 'function', dur: +window.DURATION || 0, ready: document.readyState === 'complete' });
+        if (document.readyState === 'complete' && cs.length > 0 && a > 0) clearInterval(infoTimer);
       }, 200);
 
       function stepAnims(tms) {
@@ -354,7 +367,7 @@ window.renderAt(0);
       var SVGP = {}; ('opacity fill fill-opacity stroke stroke-width stroke-opacity stroke-dasharray stroke-dashoffset stroke-linecap stroke-linejoin visibility display transform transform-origin clip-path font-family font-size font-weight text-anchor dominant-baseline stop-color stop-opacity').split(' ').forEach(function(p){ SVGP[p]=1; });
       var LAYOUTP = /^(display|position|width|height|min-|max-|margin|padding|border-[a-z]+-(width|style)|box-sizing|flex|align-|justify-|grid|gap|top|right|bottom|left|inset|overflow|line-height|font-size|white-space)/;
       var BGP = ['background-color','background-image','background-position-x','background-position-y','background-size','background-repeat'];
-      var scratch = null, defCache = {}, imgCache = {}, ctxState = null;
+      var scratch = null, defCache = {}, ctxState = null;
 
       function ensureScratch() {
         if (scratch) return;
@@ -493,7 +506,6 @@ window.renderAt(0);
         else { var q = rafQ; rafQ = []; for (var k = 0; k < q.length; k++) { try { q[k].cb(vnow); } catch (x) {} } }
         stepAnims(tms);
 
-        // 1. Copy every <canvas> synchronously right after renderAt(t)
         if (!cvM) {
           cvM = document.createElement('canvas'); cvM.width = W; cvM.height = H;
           cvF = document.createElement('canvas'); cvF.width = W; cvF.height = H;
@@ -511,7 +523,6 @@ window.renderAt(0);
           for (var e = c.parentElement; e; e = e.parentElement) path.add(e);
         }
 
-        // 2. Serialize DOM overlays synchronously (with string cache)
         var st = { path: path, bodyProp: bodyPropagates() };
         var sBelow = markup('below', st, W, H), sAbove = markup('above', st, W, H);
         var imgs = await Promise.all([layerImg(slots.below, sBelow), layerImg(slots.above, sAbove)]);
@@ -528,7 +539,6 @@ window.renderAt(0);
           send({ type: 'frame', i: i, bmp: bmp }, [bmp]);
           return;
         }
-        // Fast BT.709 limited-range I420 conversion (zero-copy ArrayBuffer transfer)
         var src = cvF;
         if (OW !== W) {
           if (!cvO) cvO = document.createElement('canvas');
@@ -555,9 +565,38 @@ window.renderAt(0);
         send({ type: 'frame', i: i, buf: out.buffer }, [out.buffer]);
       }
 
+      // Smooth native in-iframe preview loop (zero cross-frame postMessage lag)
+      function startDrive(len, startTime) {
+        driveRunning = true;
+        cancelAnimationFrame(driveId);
+        var D = +window.DURATION || len || 8;
+        var offset = (startTime || 0) % D;
+        var t0 = performance.now() - offset * 1000;
+        function loop(now) {
+          if (!driveRunning) return;
+          var t = ((now - t0) / 1000) % D;
+          if (typeof window.renderAt === 'function') {
+            try { window.renderAt(t); } catch (x) { driveRunning = false; send({ type: 'error', msg: String(x) }); return; }
+          }
+          if (now - lastUiSync > 100) {
+            lastUiSync = now;
+            send({ type: 'tick', time: t, duration: D });
+          }
+          driveId = requestAnimationFrame(loop);
+        }
+        driveId = requestAnimationFrame(loop);
+      }
+
       addEventListener('message', function(e) {
         var d = e.data; if (!d || d.src !== 'se-cmd' || e.source !== P) return;
-        if (d.type === 'RENDER_AT' && typeof window.renderAt === 'function') {
+        if (d.type === 'drive' && !EXPORT) {
+          startDrive(d.len, d.startTime);
+        } else if (d.type === 'pause' && !EXPORT) {
+          driveRunning = false;
+          cancelAnimationFrame(driveId);
+        } else if (d.type === 'RENDER_AT' && typeof window.renderAt === 'function') {
+          driveRunning = false;
+          cancelAnimationFrame(driveId);
           try { window.renderAt(d.time); } catch (x) { send({ type: 'error', msg: String(x) }); }
         } else if (d.type === 'step' && EXPORT) {
           doStep(d).catch(function(x) { send({ type: 'error', msg: String(x && x.stack || x) }); });
@@ -578,6 +617,24 @@ window.renderAt(0);
       el.sandboxFrame.srcdoc = inject(el.codeEditor.value.trim(), exportMode);
     }
 
+    async function loadAndPreview(startTime = 0) {
+      state.currentTime = startTime;
+      state.isPlaying = true;
+      syncPlayButtons();
+      loadPage(false);
+      try {
+        await waitReady(20000);
+        if (state.info && state.info.dur > 0) {
+          state.duration = state.info.dur;
+          el.durationInput.value = state.duration;
+        }
+        updateTimelineUI();
+        el.sandboxFrame.contentWindow?.postMessage({ src: 'se-cmd', type: 'drive', len: state.duration, startTime }, '*');
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
     window.addEventListener('message', (e) => {
       const d = e.data;
       if (!d || d.src !== 'se' || e.source !== el.sandboxFrame.contentWindow) return;
@@ -588,6 +645,9 @@ window.renderAt(0);
           el.durationInput.value = d.dur;
           updateTimelineUI();
         }
+      } else if (d.type === 'tick' && !state.isExporting && state.isPlaying) {
+        state.currentTime = d.time;
+        updateTimelineUI();
       } else if (d.type === 'error') {
         showError(d.msg);
       } else if (d.type === 'frame' && state.pendingFrame && state.pendingFrame.i === d.i) {
@@ -601,7 +661,7 @@ window.renderAt(0);
       return new Promise((res, rej) => {
         const t0 = Date.now();
         (function poll() {
-          if (state.info && state.info.ready && state.info.canvases > 0 && state.info.area > 0) return setTimeout(res, 350);
+          if (state.info && state.info.ready && state.info.canvases > 0 && state.info.area > 0) return setTimeout(res, 250);
           if (Date.now() - t0 > timeoutMs) return rej(new Error('Animation timed out waiting for canvas'));
           setTimeout(poll, 150);
         })();
@@ -711,21 +771,9 @@ window.renderAt(0);
         state.isExporting = false; state.pendingFrame = null;
         el.exportProgressPill.classList.add('hidden');
         el.exportBtnLabel.textContent = 'Export MP4'; el.exportMp4Btn.disabled = false;
-        loadPage(false);
-        if (wasPlaying) setPlaying(true);
+        if (wasPlaying) loadAndPreview(state.currentTime);
+        else loadPage(false);
       }
-    }
-
-    // Playback loop
-    function loop(now) {
-      if (state.isPlaying && !state.isExporting && el.sandboxFrame.contentWindow) {
-        const dt = Math.min(0.1, (now - state.lastRaf) / 1000);
-        state.lastRaf = now;
-        state.currentTime = (state.currentTime + dt) % state.duration;
-        el.sandboxFrame.contentWindow.postMessage({ src: 'se-cmd', type: 'RENDER_AT', time: state.currentTime }, '*');
-        updateTimelineUI();
-      } else { state.lastRaf = now; }
-      requestAnimationFrame(loop);
     }
 
     // Fullscreen
@@ -758,17 +806,17 @@ window.renderAt(0);
     };
     $('mobileTabStage').onclick = () => { el.editorPane.classList.add('hidden'); el.editorPane.classList.remove('flex'); el.previewPane.classList.remove('hidden'); el.previewPane.classList.add('flex'); requestAnimationFrame(fitStageToContainer); };
     $('mobileTabCode').onclick = () => { el.editorPane.classList.remove('hidden'); el.editorPane.classList.add('flex'); el.previewPane.classList.add('hidden'); el.previewPane.classList.remove('flex'); updateLineBadge(); };
-    el.resolutionSelect.onchange = () => { [state.width, state.height] = el.resolutionSelect.value.split('x').map(Number); fitStageToContainer(); loadPage(false); };
+    el.resolutionSelect.onchange = () => { [state.width, state.height] = el.resolutionSelect.value.split('x').map(Number); fitStageToContainer(); loadAndPreview(state.currentTime); };
     el.fpsSelect.onchange = () => { state.fps = Number(el.fpsSelect.value) || 30; updateTimelineUI(); };
-    el.durationInput.onchange = () => { state.duration = Math.max(1, Math.min(120, Number(el.durationInput.value) || 8)); updateTimelineUI(); };
+    el.durationInput.onchange = () => { state.duration = Math.max(1, Math.min(120, Number(el.durationInput.value) || 8)); updateTimelineUI(); if (state.isPlaying) setPlaying(true); };
     el.playPauseBtn.onclick = () => setPlaying(!state.isPlaying);
     el.timelineSlider.oninput = () => { setPlaying(false); state.currentTime = Number(el.timelineSlider.value) / state.fps; el.sandboxFrame.contentWindow?.postMessage({ src:'se-cmd', type:'RENDER_AT', time: state.currentTime }, '*'); updateTimelineUI(); };
     el.codeEditor.oninput = () => { updateLineBadge(); try { localStorage.setItem('threejs_artifact_code', el.codeEditor.value); } catch (_) {} };
     $('uploadHtmlBtn').onclick = () => { $('htmlFileInput').value = ''; $('htmlFileInput').click(); };
-    $('htmlFileInput').onchange = async (e) => { const f = e.target.files?.[0]; if (!f) return; el.codeEditor.value = await f.text(); updateLineBadge(); loadPage(false); showToast('Loaded ' + f.name); };
-    $('pasteRunBtn').onclick = async () => { try { const t = await navigator.clipboard.readText(); if (t.trim()) { el.codeEditor.value = t; updateLineBadge(); loadPage(false); showToast('Pasted & running'); } } catch (_) { showToast('Press Ctrl+V in editor'); } };
+    $('htmlFileInput').onchange = async (e) => { const f = e.target.files?.[0]; if (!f) return; el.codeEditor.value = await f.text(); updateLineBadge(); loadAndPreview(0); showToast('Loaded ' + f.name); };
+    $('pasteRunBtn').onclick = async () => { try { const t = await navigator.clipboard.readText(); if (t.trim()) { el.codeEditor.value = t; updateLineBadge(); loadAndPreview(0); showToast('Previewing…'); } } catch (_) { showToast('Press Ctrl+V in editor'); } };
     $('clearBtn').onclick = () => { el.codeEditor.value = ''; updateLineBadge(); };
-    $('runBtn').onclick = () => { loadPage(false); showToast('Running code'); };
+    $('previewBtn').onclick = () => { loadAndPreview(0); showToast('Preview playing'); };
     $('dismissErrorBtn').onclick = hideError;
     el.exportMp4Btn.onclick = exportMp4;
     el.cancelExportBtn.onclick = () => { state.cancelled = true; if (state.pendingFrame) { state.pendingFrame.rej(new Error('CANCELLED')); state.pendingFrame = null; } };
@@ -781,8 +829,7 @@ window.renderAt(0);
     updateLineBadge();
     fitStageToContainer();
     updateTimelineUI();
-    loadPage(false);
-    requestAnimationFrame(loop);
+    loadAndPreview(0);
   </script>
 </body>
 </html>
