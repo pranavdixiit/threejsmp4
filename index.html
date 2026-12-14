@@ -23,299 +23,122 @@
   </script>
   <style>
     * { box-sizing: border-box; }
-    html, body {
-      height: 100%;
-      margin: 0;
-      background-color: #000000;
-      color: #F5F5F7;
-      overflow-x: hidden;
-    }
-
+    html, body { height: 100%; margin: 0; background: #000000; color: #F5F5F7; overflow-x: hidden; }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: #141416; }
     ::-webkit-scrollbar-thumb { background: #3A3A3C; border-radius: 999px; }
-    ::-webkit-scrollbar-thumb:hover { background: #636366; }
-
     .artifact-editor {
-      background: #141416;
-      color: #F5F5F7;
-      border: none;
-      outline: none;
-      resize: none;
-      font-family: 'JetBrains Mono', 'SF Mono', monospace;
-      font-size: 13px;
-      line-height: 1.65;
-      tab-size: 2;
-      white-space: pre;
-      overflow: auto;
-      contain: strict;
+      background: #141416; color: #F5F5F7; border: none; outline: none; resize: none;
+      font-family: 'JetBrains Mono', 'SF Mono', monospace; font-size: 13px; line-height: 1.65;
+      tab-size: 2; white-space: pre; overflow: auto; contain: strict;
     }
-    .artifact-editor::placeholder { color: #6E6E73; }
-
     .artifact-stage {
       background-color: #000000;
-      background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+      background-image: radial-gradient(rgba(255,255,255,0.08) 1px, transparent 1px);
       background-size: 22px 22px;
     }
-
-    /* Fullscreen clean recording mode */
-    body.stage-fullscreen header,
-    body.stage-fullscreen nav,
-    body.stage-fullscreen #editorPane,
-    body.stage-fullscreen footer {
-      display: none !important;
-    }
-    body.stage-fullscreen #previewPane {
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100dvh;
-      z-index: 60;
-      background: #000000;
-    }
-    body.stage-fullscreen #stageContainer {
-      background: #000000;
-      background-image: none;
-      padding: 0 !important;
-    }
-    body.stage-fullscreen #aspectFrame {
-      border: none !important;
-      border-radius: 0 !important;
-    }
-
-    #fsFloatingBar {
-      transition: opacity 0.25s ease, transform 0.25s ease;
-    }
-    #fsFloatingBar.fs-hidden {
-      opacity: 0;
-      transform: translate(-50%, 16px);
-      pointer-events: none;
-    }
-
-    input[type="range"].minimal-scrubber {
-      -webkit-appearance: none;
-      appearance: none;
-      background: transparent;
-      cursor: pointer;
-    }
-    input[type="range"].minimal-scrubber::-webkit-slider-runnable-track {
-      height: 4px;
-      border-radius: 999px;
-      background: #3A3A3C;
-    }
+    body.stage-fullscreen header, body.stage-fullscreen nav,
+    body.stage-fullscreen #editorPane, body.stage-fullscreen footer { display: none !important; }
+    body.stage-fullscreen #previewPane { position: fixed; inset: 0; width: 100vw; height: 100dvh; z-index: 60; background: #000000; }
+    body.stage-fullscreen #stageContainer { background: #000000; background-image: none; padding: 0 !important; }
+    body.stage-fullscreen #aspectFrame { border: none !important; border-radius: 0 !important; }
+    #fsFloatingBar { transition: opacity 0.25s ease, transform 0.25s ease; }
+    #fsFloatingBar.fs-hidden { opacity: 0; transform: translate(-50%, 16px); pointer-events: none; }
+    input[type="range"].minimal-scrubber { -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer; }
+    input[type="range"].minimal-scrubber::-webkit-slider-runnable-track { height: 4px; border-radius: 999px; background: #3A3A3C; }
     input[type="range"].minimal-scrubber::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      background: #F5F5F7;
-      border: 2px solid #0A84FF;
-      margin-top: -5px;
-      transition: transform 0.12s ease;
-    }
-    input[type="range"].minimal-scrubber::-webkit-slider-thumb:hover {
-      transform: scale(1.18);
-    }
-
-    @media (max-width: 768px) {
-      .artifact-editor { font-size: 14px; line-height: 1.6; }
-      input[type="range"].minimal-scrubber::-webkit-slider-runnable-track { height: 6px; }
-      input[type="range"].minimal-scrubber::-webkit-slider-thumb { width: 20px; height: 20px; margin-top: -7px; }
+      -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 50%;
+      background: #F5F5F7; border: 2px solid #0A84FF; margin-top: -5px;
     }
   </style>
 </head>
-<body class="h-dvh min-h-screen flex flex-col antialiased selection:bg-[#0A84FF]/30 selection:text-[#FFFFFF] overflow-x-hidden">
+<body class="h-dvh min-h-screen flex flex-col antialiased overflow-x-hidden">
 
   <!-- Top App Bar -->
   <header class="min-h-13 sm:h-14 px-3 sm:px-5 py-1.5 sm:py-0 border-b border-white/[0.08] bg-[#1C1C1E]/95 backdrop-blur-md flex items-center justify-between gap-2 shrink-0">
     <div class="flex items-center gap-2.5 min-w-0">
-      <button id="toggleEditorBtn" type="button" class="min-h-9 sm:min-h-0 h-9 sm:h-8 px-2.5 sm:px-3 rounded-lg text-xs font-medium text-[#F5F5F7] bg-[#2C2C2E] hover:bg-[#3A3A3C] border border-white/[0.08] flex items-center gap-1.5 shrink-0 transition active:scale-95" title="Show or hide code panel">
-        <svg class="w-3.5 h-3.5 text-[#0A84FF] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
-        </svg>
-        <span id="toggleEditorLabel" class="hidden sm:inline">Hide Code</span>
+      <button id="toggleEditorBtn" type="button" class="h-8 px-3 rounded-lg text-xs font-medium text-[#F5F5F7] bg-[#2C2C2E] hover:bg-[#3A3A3C] border border-white/[0.08] flex items-center gap-1.5 shrink-0">
+        <span id="toggleEditorLabel">Hide Code</span>
       </button>
-
-      <div class="flex items-center gap-2 min-w-0">
-        <span id="artifactTitleLabel" class="text-xs sm:text-sm font-semibold tracking-tight text-[#F5F5F7] truncate">
-          <span class="sm:hidden">Artifact</span>
-          <span class="hidden sm:inline">Three.js Artifact</span>
-        </span>
-        <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium uppercase tracking-wider bg-white/[0.06] text-[#98989D] border border-white/[0.08]">
-          Studio
-        </span>
-      </div>
+      <span id="artifactTitleLabel" class="text-xs sm:text-sm font-semibold tracking-tight text-[#F5F5F7] truncate">Three.js Artifact Studio</span>
     </div>
 
     <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-      <select id="resolutionSelect" aria-label="Resolution" class="min-h-9 sm:min-h-0 h-9 sm:h-8 px-2 sm:px-2.5 rounded-lg bg-[#2C2C2E] hover:bg-[#3A3A3C] border border-white/[0.08] text-[11px] sm:text-xs font-mono text-[#F5F5F7] focus:outline-none focus:border-[#0A84FF] cursor-pointer transition">
+      <select id="resolutionSelect" aria-label="Resolution" class="h-8 px-2.5 rounded-lg bg-[#2C2C2E] border border-white/[0.08] text-xs font-mono text-[#F5F5F7] focus:outline-none">
         <option value="1080x1920" selected>1080×1920</option>
+        <option value="720x1280">720×1280</option>
         <option value="1920x1080">1920×1080</option>
         <option value="1080x1080">1080×1080</option>
       </select>
 
-      <select id="fpsSelect" aria-label="Frames per second" class="min-h-9 sm:min-h-0 h-9 sm:h-8 px-1.5 sm:px-2.5 rounded-lg bg-[#2C2C2E] hover:bg-[#3A3A3C] border border-white/[0.08] text-[11px] sm:text-xs font-mono text-[#F5F5F7] focus:outline-none focus:border-[#0A84FF] cursor-pointer transition">
+      <select id="fpsSelect" aria-label="FPS" class="h-8 px-2 rounded-lg bg-[#2C2C2E] border border-white/[0.08] text-xs font-mono text-[#F5F5F7] focus:outline-none">
         <option value="30" selected>30</option>
         <option value="60">60</option>
       </select>
 
-      <button id="fullscreenBtn" type="button" aria-label="Fullscreen preview" title="Fullscreen for clean screen recording" class="min-h-9 min-w-9 sm:min-w-0 sm:min-h-0 h-9 sm:h-8 px-2 sm:px-3 rounded-lg bg-[#2C2C2E] hover:bg-[#3A3A3C] border border-white/[0.08] text-xs font-medium text-[#F5F5F7] flex items-center justify-center gap-1.5 shrink-0 transition active:scale-95">
-        <svg class="w-3.5 h-3.5 text-[#30D158] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4" />
-        </svg>
-        <span class="hidden sm:inline">Fullscreen</span>
+      <button id="fullscreenBtn" type="button" class="h-8 px-3 rounded-lg bg-[#2C2C2E] hover:bg-[#3A3A3C] border border-white/[0.08] text-xs font-medium text-[#F5F5F7]">
+        Fullscreen
       </button>
 
-      <button id="shareBtn" type="button" aria-label="Share link" class="min-h-9 min-w-9 sm:min-w-0 sm:min-h-0 h-9 sm:h-8 px-2 sm:px-3 rounded-lg bg-[#2C2C2E] hover:bg-[#3A3A3C] border border-white/[0.08] text-xs font-medium text-[#F5F5F7] flex items-center justify-center gap-1.5 shrink-0 transition active:scale-95">
-        <svg class="w-3.5 h-3.5 text-[#98989D] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
-        </svg>
-        <span class="hidden sm:inline">Share</span>
-      </button>
-
-      <button id="exportMp4Btn" type="button" aria-label="Export MP4" class="min-h-9 sm:min-h-0 h-9 sm:h-8 px-3 sm:px-3.5 rounded-lg bg-[#0A84FF] hover:bg-[#409CFF] text-xs font-semibold text-[#FFFFFF] flex items-center justify-center gap-1.5 shrink-0 transition active:scale-95">
-        <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-        </svg>
+      <button id="exportMp4Btn" type="button" class="h-8 px-3.5 rounded-lg bg-[#0A84FF] hover:bg-[#409CFF] text-xs font-semibold text-white">
         <span id="exportBtnLabel">Export MP4</span>
       </button>
     </div>
   </header>
 
   <!-- Mobile View Switcher -->
-  <nav aria-label="Mobile view mode" class="lg:hidden px-3 py-2 bg-[#141416] border-b border-white/[0.08] shrink-0">
+  <nav class="lg:hidden px-3 py-2 bg-[#141416] border-b border-white/[0.08] shrink-0">
     <div class="grid grid-cols-2 p-0.5 rounded-lg bg-[#2C2C2E] gap-0.5">
-      <button id="mobileTabStage" type="button" aria-pressed="true" class="min-h-9 px-3 rounded-md text-xs font-semibold bg-[#48484A] text-[#FFFFFF] flex items-center justify-center transition">
-        <span>Preview Stage</span>
-      </button>
-      <button id="mobileTabCode" type="button" aria-pressed="false" class="min-h-9 px-3 rounded-md text-xs font-medium text-[#AEAEB2] hover:text-[#FFFFFF] flex items-center justify-center transition">
-        <span>Code Editor</span>
-      </button>
+      <button id="mobileTabStage" type="button" class="min-h-9 rounded-md text-xs font-semibold bg-[#48484A] text-white">Preview Stage</button>
+      <button id="mobileTabCode" type="button" class="min-h-9 rounded-md text-xs font-medium text-[#AEAEB2]">Code Editor</button>
     </div>
   </nav>
 
-  <!-- Two-Pane Workspace -->
+  <!-- Workspace -->
   <main class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
-
-    <!-- Left Pane: Code Editor -->
+    <!-- Editor -->
     <section id="editorPane" class="hidden lg:flex w-full lg:w-[44%] xl:w-[40%] flex-1 lg:flex-none lg:h-full flex-col border-b lg:border-b-0 lg:border-r border-white/[0.08] bg-[#141416] min-h-0 shrink-0 relative">
-      <div class="min-h-11 px-3 sm:px-4 py-1.5 sm:py-0 border-b border-white/[0.08] bg-[#1C1C1E] flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div class="flex items-center gap-2 min-w-0">
-          <span id="editorFileLabel" class="text-xs font-medium text-[#F5F5F7] truncate">index.html</span>
-          <span id="lineCountBadge" class="text-[11px] font-mono text-[#8E8E93] truncate">0 lines • 0 chars</span>
-        </div>
-
-        <div class="flex items-center gap-1.5 flex-wrap">
-          <input id="htmlFileInput" type="file" accept=".html,.htm,text/html" class="hidden" aria-label="Upload HTML file" />
-          <button id="uploadHtmlBtn" type="button" class="min-h-8 sm:min-h-0 px-2.5 py-1 rounded-md bg-[#2C2C2E] hover:bg-[#3A3A3C] border border-white/[0.08] text-xs font-medium text-[#F5F5F7] flex items-center gap-1.5 transition active:scale-95" title="Upload an HTML file">
-            <svg class="w-3.5 h-3.5 text-[#0A84FF] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-            </svg>
-            <span>Upload</span>
-          </button>
-          <button id="pasteRunBtn" type="button" class="min-h-8 sm:min-h-0 px-2.5 py-1 rounded-md bg-[#2C2C2E] hover:bg-[#3A3A3C] border border-white/[0.08] text-xs font-medium text-[#F5F5F7] transition active:scale-95" title="Paste from clipboard and run">
-            Paste &amp; Run
-          </button>
-          <button id="clearBtn" type="button" class="min-h-8 sm:min-h-0 px-2.5 py-1 rounded-md hover:bg-[#2C2C2E] text-xs font-medium text-[#98989D] hover:text-[#F5F5F7] transition active:scale-95">
-            Clear
-          </button>
-          <button id="runBtn" type="button" class="min-h-8 sm:min-h-0 px-3 py-1 rounded-md bg-[#30D158] hover:bg-[#32D74B] text-[#000000] text-xs font-semibold transition active:scale-95" title="Run code (Ctrl/Cmd + Enter)">
-            Run Code
-          </button>
+      <div class="min-h-11 px-3 py-1.5 border-b border-white/[0.08] bg-[#1C1C1E] flex items-center justify-between gap-2 shrink-0">
+        <span id="lineCountBadge" class="text-[11px] font-mono text-[#8E8E93]">0 lines</span>
+        <div class="flex items-center gap-1.5">
+          <input id="htmlFileInput" type="file" accept=".html,.htm,text/html" class="hidden" />
+          <button id="uploadHtmlBtn" type="button" class="px-2.5 py-1 rounded-md bg-[#2C2C2E] hover:bg-[#3A3A3C] border border-white/[0.08] text-xs text-[#F5F5F7]">Upload</button>
+          <button id="pasteRunBtn" type="button" class="px-2.5 py-1 rounded-md bg-[#2C2C2E] hover:bg-[#3A3A3C] border border-white/[0.08] text-xs text-[#F5F5F7]">Paste &amp; Run</button>
+          <button id="clearBtn" type="button" class="px-2.5 py-1 rounded-md text-xs text-[#98989D] hover:text-white">Clear</button>
+          <button id="runBtn" type="button" class="px-3 py-1 rounded-md bg-[#30D158] text-black text-xs font-semibold">Run Code</button>
         </div>
       </div>
-
-      <textarea
-        id="codeEditor"
-        class="artifact-editor flex-1 w-full p-4 sm:p-5 min-h-0"
-        spellcheck="false"
-        autocomplete="off"
-        autocorrect="off"
-        autocapitalize="off"
-        placeholder="Upload an HTML file, drag & drop it here, or paste your Three.js code and click Run Code..."
-      ></textarea>
-
-      <!-- Drag-and-Drop Overlay -->
-      <div id="dropzoneOverlay" class="hidden pointer-events-none absolute inset-0 z-20 m-2 rounded-xl border-2 border-dashed border-[#0A84FF] bg-[#000000]/85 backdrop-blur-sm flex flex-col items-center justify-center gap-1.5 text-center px-4">
-        <span class="text-xs sm:text-sm font-semibold text-[#F5F5F7]">Drop HTML file to load &amp; run</span>
-        <span class="text-[11px] font-mono text-[#98989D]">.html or .htm</span>
-      </div>
-
-      <!-- Expandable, Copyable Error Console -->
-      <div id="errorBar" class="hidden bg-[#1C1214] border-t border-[#FF453A]/45 text-xs font-mono text-[#FF8A80] flex flex-col shrink-0 max-h-60">
-        <div class="px-3.5 py-2 flex items-center justify-between gap-2 border-b border-[#FF453A]/20">
-          <span class="font-sans font-semibold text-[#FF453A] flex items-center gap-2 text-xs">
-            <span id="errorCountBadge" class="inline-flex items-center justify-center px-1.5 py-0.5 rounded bg-[#FF453A]/20 text-[10px] font-mono">1</span>
-            <span>Console Errors</span>
-          </span>
-          <div class="flex items-center gap-1.5">
-            <button id="copyErrorBtn" type="button" class="px-2.5 py-1 rounded-md bg-[#FF453A]/20 hover:bg-[#FF453A]/35 text-[#F5F5F7] text-[11px] font-sans font-medium transition">
-              Copy Error
-            </button>
-            <button id="dismissErrorBtn" type="button" class="w-7 h-7 flex items-center justify-center rounded-md text-[#98989D] hover:text-[#FFFFFF] hover:bg-white/10" aria-label="Dismiss error">
-              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
+      <textarea id="codeEditor" class="artifact-editor flex-1 w-full p-4 min-h-0" spellcheck="false" placeholder="Upload or paste your complete HTML file here..."></textarea>
+      <div id="errorBar" class="hidden bg-[#1C1214] border-t border-[#FF453A]/45 text-xs font-mono text-[#FF8A80] flex flex-col shrink-0 max-h-48">
+        <div class="px-3 py-1.5 flex items-center justify-between border-b border-[#FF453A]/20">
+          <span class="font-sans font-semibold text-[#FF453A]">Console Errors</span>
+          <button id="dismissErrorBtn" type="button" class="text-[#98989D] hover:text-white text-xs">Dismiss</button>
         </div>
-        <pre id="errorText" class="px-3.5 py-2.5 m-0 whitespace-pre-wrap break-words overflow-y-auto select-text leading-relaxed text-[11px]"></pre>
+        <pre id="errorText" class="px-3 py-2 m-0 whitespace-pre-wrap break-words overflow-y-auto text-[11px]"></pre>
       </div>
     </section>
 
-    <!-- Right Pane: Preview Stage -->
+    <!-- Preview Stage -->
     <section id="previewPane" class="flex flex-1 lg:h-full flex-col min-w-0 min-h-0 bg-[#000000]">
       <div id="stageContainer" class="flex-1 min-h-0 min-w-0 artifact-stage relative flex items-center justify-center overflow-hidden p-3 sm:p-6">
-        <div id="aspectFrame" class="relative shrink-0 rounded-xl overflow-hidden border border-white/[0.12] bg-[#000000]" style="width: 270px; height: 480px;">
-          <div id="iframeScaler" class="absolute top-0 left-0 bg-[#000000]" style="width: 1080px; height: 1920px; transform-origin: top left;">
-            <iframe id="sandboxFrame" sandbox="allow-scripts allow-same-origin" width="1080" height="1920" class="w-full h-full border-0 block bg-[#000000]" title="Three.js Artifact Preview"></iframe>
+        <div id="aspectFrame" class="relative shrink-0 rounded-xl overflow-hidden border border-white/[0.12] bg-[#000000]" style="width:270px;height:480px;">
+          <div id="iframeScaler" class="absolute top-0 left-0 bg-[#000000]" style="width:1080px;height:1920px;transform-origin:top left;">
+            <iframe id="sandboxFrame" sandbox="allow-scripts" width="1080" height="1920" class="w-full h-full border-0 block bg-[#000000]" title="Preview"></iframe>
           </div>
         </div>
-
-        <!-- Minimal floating controls inside Fullscreen -->
         <div id="fsFloatingBar" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[70] flex items-center gap-2 px-3 py-2 rounded-full bg-[#1C1C1E]/90 backdrop-blur-md border border-white/[0.14]">
-          <button id="fsRestartBtn" type="button" class="px-3 py-1.5 rounded-full bg-[#2C2C2E] hover:bg-[#3A3A3C] text-xs font-medium text-[#F5F5F7] transition">
-            Restart
-          </button>
-          <button id="fsPlayPauseBtn" type="button" class="px-3 py-1.5 rounded-full bg-[#0A84FF] hover:bg-[#409CFF] text-xs font-semibold text-[#FFFFFF] transition">
-            Pause
-          </button>
-          <button id="fsExitBtn" type="button" class="px-3 py-1.5 rounded-full bg-[#2C2C2E] hover:bg-[#FF453A]/80 text-xs font-medium text-[#F5F5F7] transition">
-            Exit
-          </button>
+          <button id="fsRestartBtn" type="button" class="px-3 py-1.5 rounded-full bg-[#2C2C2E] text-xs text-white">Restart</button>
+          <button id="fsPlayPauseBtn" type="button" class="px-3 py-1.5 rounded-full bg-[#0A84FF] text-xs font-semibold text-white">Pause</button>
+          <button id="fsExitBtn" type="button" class="px-3 py-1.5 rounded-full bg-[#2C2C2E] text-xs text-white">Exit</button>
         </div>
       </div>
 
-      <!-- Playback Bar -->
-      <footer class="min-h-13 py-2 sm:py-2.5 px-3 sm:px-5 border-t border-white/[0.08] bg-[#1C1C1E]/95 backdrop-blur-md flex items-center gap-2 sm:gap-3.5 shrink-0">
-        <button id="playPauseBtn" type="button" class="w-9 h-9 sm:w-8 sm:h-8 rounded-lg bg-[#2C2C2E] hover:bg-[#3A3A3C] border border-white/[0.08] text-[#F5F5F7] flex items-center justify-center shrink-0 transition active:scale-95" title="Play / Pause" aria-label="Play or pause animation">
-          <svg id="playIcon" class="w-3.5 h-3.5 hidden ml-0.5" fill="currentColor" viewBox="0 0 20 20">
-            <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z" />
-          </svg>
-          <svg id="pauseIcon" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
-            <path d="M5.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75A.75.75 0 007.25 3h-1.5zM12.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75a.75.75 0 00-.75-.75h-1.5z" />
-          </svg>
-        </button>
-
-        <button id="audioToggleBtn" type="button" class="w-9 h-9 sm:w-8 sm:h-8 rounded-lg bg-[#2C2C2E] hover:bg-[#3A3A3C] border border-white/[0.08] text-[#F5F5F7] flex items-center justify-center shrink-0 transition active:scale-95" title="Toggle SFX Audio" aria-label="Mute or unmute SFX audio">
-          <svg id="audioOnIcon" class="w-3.5 h-3.5 text-[#30D158]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z" />
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
-          </svg>
-          <svg id="audioOffIcon" class="w-3.5 h-3.5 text-[#98989D] hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z" />
-            <path stroke-linecap="round" stroke-linejoin="round" d="M23 9l-6 6M17 9l6 6" />
-          </svg>
-        </button>
-
-        <input id="timelineSlider" type="range" min="0" max="239" value="0" class="minimal-scrubber flex-1 min-w-12" aria-label="Animation timeline" />
-        <span id="timeReadout" class="text-[11px] sm:text-xs font-mono text-[#AEAEB2] whitespace-nowrap shrink-0">0.00s / 8.00s</span>
-
-        <label class="flex items-center gap-1 text-[11px] sm:text-xs text-[#98989D] shrink-0" title="Loop duration in seconds">
-          <span class="hidden md:inline">Duration</span>
-          <input id="durationInput" type="number" min="0.5" max="180" step="0.5" value="8" class="w-12 h-8 sm:h-7 px-1.5 rounded-md bg-[#2C2C2E] border border-white/[0.08] text-xs font-mono text-[#F5F5F7] text-right focus:outline-none focus:border-[#0A84FF]" />
-          <span>s</span>
+      <footer class="min-h-13 py-2 px-4 border-t border-white/[0.08] bg-[#1C1C1E]/95 flex items-center gap-3 shrink-0">
+        <button id="playPauseBtn" type="button" class="w-8 h-8 rounded-lg bg-[#2C2C2E] border border-white/[0.08] text-white text-xs flex items-center justify-center shrink-0">❚❚</button>
+        <input id="timelineSlider" type="range" min="0" max="239" value="0" class="minimal-scrubber flex-1 min-w-12" />
+        <span id="timeReadout" class="text-xs font-mono text-[#AEAEB2] whitespace-nowrap shrink-0">0.00s / 8.00s</span>
+        <label class="flex items-center gap-1 text-xs text-[#98989D] shrink-0">
+          <input id="durationInput" type="number" min="1" max="120" step="0.5" value="8" class="w-12 h-7 px-1.5 rounded-md bg-[#2C2C2E] border border-white/[0.08] text-xs font-mono text-white text-right" />s
         </label>
       </footer>
     </section>
@@ -323,26 +146,24 @@
 
   <!-- Toast -->
   <div id="toastBanner" class="fixed bottom-16 right-5 z-[80] translate-y-4 opacity-0 transition-all duration-200 pointer-events-none">
-    <div id="toastMessage" class="px-3.5 py-2 rounded-lg bg-[#2C2C2E] border border-white/[0.12] text-xs font-medium text-[#F5F5F7]">
-      Ready
-    </div>
+    <div id="toastMessage" class="px-3.5 py-2 rounded-lg bg-[#2C2C2E] border border-white/[0.12] text-xs font-medium text-white">Ready</div>
   </div>
 
-  <!-- Export Progress Pill (non-blocking bottom-right, never covers preview stage) -->
+  <!-- Non-blocking Export Progress Pill -->
   <div id="exportProgressPill" class="hidden fixed bottom-16 right-4 z-[85] w-72 rounded-xl bg-[#1C1C1E]/95 border border-white/[0.12] backdrop-blur-md p-3.5 space-y-2 shadow-2xl">
     <div class="flex items-center justify-between gap-2">
       <div class="min-w-0">
-        <div class="text-xs font-semibold text-[#F5F5F7] truncate">Exporting MP4</div>
+        <div class="text-xs font-semibold text-white truncate">Exporting MP4 (I420 Fast)</div>
         <div id="exportSubtext" class="text-[11px] text-[#98989D] truncate">Preparing…</div>
       </div>
       <span id="exportPercent" class="text-xs font-mono font-semibold text-[#0A84FF]">0%</span>
     </div>
     <div class="w-full h-1.5 bg-[#3A3A3C] rounded-full overflow-hidden">
-      <div id="exportProgressBar" class="h-full bg-[#0A84FF] transition-all duration-75" style="width: 0%"></div>
+      <div id="exportProgressBar" class="h-full bg-[#0A84FF]" style="width:0%"></div>
     </div>
     <div class="flex items-center justify-between text-[11px] font-mono text-[#98989D]">
       <span id="exportFrameCounter">0 / 240</span>
-      <button id="cancelExportBtn" type="button" class="text-[#FF453A] hover:text-[#FF6961] font-sans font-medium transition">Cancel</button>
+      <button id="cancelExportBtn" type="button" class="text-[#FF453A] font-sans font-medium">Cancel</button>
     </div>
   </div>
 
@@ -350,1239 +171,618 @@
   <div id="videoPreviewModal" class="fixed inset-0 z-[95] hidden items-center justify-center bg-black/85 backdrop-blur-sm p-4">
     <div class="w-full max-w-md rounded-2xl bg-[#1C1C1E] border border-white/[0.12] p-4 space-y-3">
       <div class="flex items-center justify-between">
-        <span class="text-sm font-semibold text-[#F5F5F7]">Export Ready</span>
-        <button id="closePreviewModalBtn" type="button" class="w-8 h-8 rounded-lg bg-[#2C2C2E] hover:bg-[#3A3A3C] text-[#F5F5F7] flex items-center justify-center text-xs">✕</button>
+        <span class="text-sm font-semibold text-white">Export Ready</span>
+        <button id="closePreviewModalBtn" type="button" class="w-8 h-8 rounded-lg bg-[#2C2C2E] text-white text-xs">✕</button>
       </div>
-      <video id="exportedVideoEl" controls playsinline class="w-full max-h-[60dvh] rounded-lg bg-[#000000]"></video>
+      <video id="exportedVideoEl" controls muted playsinline class="w-full max-h-[60dvh] rounded-lg bg-black"></video>
       <p class="text-[11px] text-[#98989D]">Download blocked? Right-click the video (desktop) or press &amp; hold (phone) and choose Save Video.</p>
-      <div class="flex items-center justify-end gap-2">
-        <button id="downloadExportBtn" type="button" class="px-4 py-2 rounded-lg bg-[#0A84FF] hover:bg-[#409CFF] text-xs font-semibold text-[#FFFFFF] transition">
-          Download Video
-        </button>
+      <div class="flex justify-end">
+        <button id="downloadExportBtn" type="button" class="px-4 py-2 rounded-lg bg-[#0A84FF] text-xs font-semibold text-white">Download MP4</button>
       </div>
     </div>
   </div>
 
   <script type="module">
+    const $ = (id) => document.getElementById(id);
     const DEFAULT_CODE = `<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body { width: 100%; height: 100%; overflow: hidden; background: #000000; font-family: -apple-system, sans-serif; }
-    canvas { display: block; width: 100%; height: 100%; }
-  </style>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"><\/script>
+<meta charset="UTF-8">
+<style>
+  html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#0b1020;font-family:-apple-system,sans-serif}
+  canvas{position:absolute;left:0;top:0;width:1080px;height:1920px;display:block}
+  #title{position:absolute;left:0;top:170px;width:1080px;text-align:center;color:#fff;font-size:84px;font-weight:800;letter-spacing:-1px}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js"}}<\/script>
 </head>
 <body>
-<script>
-  window.DURATION = 8.0;
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x000000);
-  scene.fog = new THREE.FogExp2(0x000000, 0.025);
-
-  const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
-  camera.position.set(0, 1.4, 16);
-
-  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.2;
-  document.body.appendChild(renderer.domElement);
-
-  scene.add(new THREE.AmbientLight(0x2c2c2e, 1.4));
-  const keyLight = new THREE.DirectionalLight(0x0A84FF, 3.0);
-  keyLight.position.set(6, 10, 8);
-  scene.add(keyLight);
-  const rimLight = new THREE.DirectionalLight(0xF5F5F7, 2.2);
-  rimLight.position.set(-8, -6, 6);
-  scene.add(rimLight);
-
-  const rings = [];
-  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
-  const ringCount = 26;
-  const colA = new THREE.Color(0x0A84FF);
-  const colB = new THREE.Color(0x64D2FF);
-
-  for (let i = 0; i < ringCount; i++) {
-    const ratio = i / (ringCount - 1);
-    const radius = 2.4 + Math.sin(ratio * Math.PI) * 1.4;
-    const mat = new THREE.MeshStandardMaterial({
-      color: colA.clone().lerp(colB, ratio),
-      metalness: 0.82,
-      roughness: 0.22,
-    });
-    const mesh = new THREE.Mesh(boxGeo, mat);
-    mesh.position.y = (ratio - 0.5) * 11;
-    mesh.scale.set(radius, 0.26, radius);
-    scene.add(mesh);
-    rings.push({ mesh, ratio, baseRadius: radius });
-  }
-
-  window.renderAt = function(t) {
-    const theta = ((t % window.DURATION) / window.DURATION) * Math.PI * 2;
-    camera.position.x = Math.sin(theta) * 2.1;
-    camera.position.y = Math.cos(theta) * 1.1;
-    camera.lookAt(0, 0, 0);
-    for (let i = 0; i < rings.length; i++) {
-      const { mesh, ratio, baseRadius } = rings[i];
-      const wave = Math.sin(theta * 2 - ratio * Math.PI * 3);
-      mesh.rotation.y = theta + wave * 0.65;
-      const pulse = 1 + wave * 0.15;
-      mesh.scale.set(baseRadius * pulse, 0.26, baseRadius * pulse);
-    }
-    renderer.render(scene, camera);
-  };
-
-  window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-  });
-
-  window.renderAt(0);
+<canvas id="c" width="1080" height="1920"></canvas>
+<div id="title">Three.js Studio</div>
+<script type="module">
+import * as THREE from "three";
+window.DURATION = 6;
+const renderer = new THREE.WebGLRenderer({canvas: document.getElementById("c"), antialias: true});
+renderer.setPixelRatio(1);
+renderer.setSize(1080, 1920, false);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b1020);
+const camera = new THREE.PerspectiveCamera(40, 1080 / 1920, 0.1, 100);
+camera.position.set(0, 0, 9);
+scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.position.set(4, 6, 8);
+scene.add(sun);
+const knot = new THREE.Mesh(
+  new THREE.TorusKnotGeometry(1.6, 0.5, 160, 24),
+  new THREE.MeshStandardMaterial({color: 0x0A84FF, roughness: 0.3, metalness: 0.35})
+);
+scene.add(knot);
+window.renderAt = function(t) {
+  knot.rotation.set(t * 0.9, t * 1.3, 0);
+  renderer.render(scene, camera);
+};
+window.renderAt(0);
 <\/script>
 </body>
 </html>`;
 
     const state = {
-      width: 1080,
-      height: 1920,
-      fps: 30,
-      duration: 8.0,
-      currentTime: 0,
-      isPlaying: true,
-      isMuted: false,
-      isFullscreen: false,
-      isExporting: false,
-      cancelExportRequested: false,
-      editorVisible: true,
-      mobileView: 'stage',
-      lastRafTime: performance.now(),
-      pendingFrameResolve: null,
-      pendingSfxResolve: null,
-      errors: [],
-      lastExportUrl: null,
-      lastExportFilename: 'artifact.mp4'
+      width: 1080, height: 1920, fps: 30, duration: 8, currentTime: 0,
+      isPlaying: true, isFullscreen: false, isExporting: false, cancelled: false,
+      editorVisible: true, mobileView: 'stage', lastRaf: performance.now(),
+      pendingFrame: null, lastExportUrl: null, lastExportName: 'short.mp4',
+      info: null, errors: []
     };
-
-    let liveAudioCtx = null;
-    let liveAudioBuffer = null;
-    let liveAudioSource = null;
-    let fsHideTimer = null;
 
     const el = {
-      toggleEditorBtn: document.getElementById('toggleEditorBtn'),
-      toggleEditorLabel: document.getElementById('toggleEditorLabel'),
-      artifactTitleLabel: document.getElementById('artifactTitleLabel'),
-      editorFileLabel: document.getElementById('editorFileLabel'),
-      mobileTabStage: document.getElementById('mobileTabStage'),
-      mobileTabCode: document.getElementById('mobileTabCode'),
-      editorPane: document.getElementById('editorPane'),
-      previewPane: document.getElementById('previewPane'),
-      resolutionSelect: document.getElementById('resolutionSelect'),
-      fpsSelect: document.getElementById('fpsSelect'),
-      fullscreenBtn: document.getElementById('fullscreenBtn'),
-      fsFloatingBar: document.getElementById('fsFloatingBar'),
-      fsRestartBtn: document.getElementById('fsRestartBtn'),
-      fsPlayPauseBtn: document.getElementById('fsPlayPauseBtn'),
-      fsExitBtn: document.getElementById('fsExitBtn'),
-      shareBtn: document.getElementById('shareBtn'),
-      exportMp4Btn: document.getElementById('exportMp4Btn'),
-      exportBtnLabel: document.getElementById('exportBtnLabel'),
-      htmlFileInput: document.getElementById('htmlFileInput'),
-      uploadHtmlBtn: document.getElementById('uploadHtmlBtn'),
-      pasteRunBtn: document.getElementById('pasteRunBtn'),
-      codeEditor: document.getElementById('codeEditor'),
-      dropzoneOverlay: document.getElementById('dropzoneOverlay'),
-      lineCountBadge: document.getElementById('lineCountBadge'),
-      clearBtn: document.getElementById('clearBtn'),
-      runBtn: document.getElementById('runBtn'),
-      errorBar: document.getElementById('errorBar'),
-      errorCountBadge: document.getElementById('errorCountBadge'),
-      errorText: document.getElementById('errorText'),
-      copyErrorBtn: document.getElementById('copyErrorBtn'),
-      dismissErrorBtn: document.getElementById('dismissErrorBtn'),
-      stageContainer: document.getElementById('stageContainer'),
-      aspectFrame: document.getElementById('aspectFrame'),
-      iframeScaler: document.getElementById('iframeScaler'),
-      sandboxFrame: document.getElementById('sandboxFrame'),
-      playPauseBtn: document.getElementById('playPauseBtn'),
-      playIcon: document.getElementById('playIcon'),
-      pauseIcon: document.getElementById('pauseIcon'),
-      audioToggleBtn: document.getElementById('audioToggleBtn'),
-      audioOnIcon: document.getElementById('audioOnIcon'),
-      audioOffIcon: document.getElementById('audioOffIcon'),
-      timelineSlider: document.getElementById('timelineSlider'),
-      timeReadout: document.getElementById('timeReadout'),
-      durationInput: document.getElementById('durationInput'),
-      toastBanner: document.getElementById('toastBanner'),
-      toastMessage: document.getElementById('toastMessage'),
-      exportProgressPill: document.getElementById('exportProgressPill'),
-      exportSubtext: document.getElementById('exportSubtext'),
-      exportPercent: document.getElementById('exportPercent'),
-      exportProgressBar: document.getElementById('exportProgressBar'),
-      exportFrameCounter: document.getElementById('exportFrameCounter'),
-      cancelExportBtn: document.getElementById('cancelExportBtn'),
-      videoPreviewModal: document.getElementById('videoPreviewModal'),
-      exportedVideoEl: document.getElementById('exportedVideoEl'),
-      downloadExportBtn: document.getElementById('downloadExportBtn'),
-      closePreviewModalBtn: document.getElementById('closePreviewModalBtn')
+      codeEditor: $('codeEditor'), sandboxFrame: $('sandboxFrame'),
+      aspectFrame: $('aspectFrame'), iframeScaler: $('iframeScaler'),
+      stageContainer: $('stageContainer'), editorPane: $('editorPane'),
+      previewPane: $('previewPane'), timelineSlider: $('timelineSlider'),
+      timeReadout: $('timeReadout'), durationInput: $('durationInput'),
+      resolutionSelect: $('resolutionSelect'), fpsSelect: $('fpsSelect'),
+      playPauseBtn: $('playPauseBtn'), exportMp4Btn: $('exportMp4Btn'),
+      exportBtnLabel: $('exportBtnLabel'), exportProgressPill: $('exportProgressPill'),
+      exportSubtext: $('exportSubtext'), exportPercent: $('exportPercent'),
+      exportProgressBar: $('exportProgressBar'), exportFrameCounter: $('exportFrameCounter'),
+      cancelExportBtn: $('cancelExportBtn'), errorBar: $('errorBar'), errorText: $('errorText'),
+      videoPreviewModal: $('videoPreviewModal'), exportedVideoEl: $('exportedVideoEl'),
+      toastBanner: $('toastBanner'), toastMessage: $('toastMessage'),
+      fsFloatingBar: $('fsFloatingBar'), fsPlayPauseBtn: $('fsPlayPauseBtn')
     };
 
-    // =========================================================================
-    // FULLSCREEN CLEAN RECORDING MODE
-    // =========================================================================
-    function showFsControlsTemporarily() {
-      if (!state.isFullscreen) return;
-      el.fsFloatingBar.classList.remove('fs-hidden');
-      clearTimeout(fsHideTimer);
-      fsHideTimer = setTimeout(() => {
-        if (state.isFullscreen) el.fsFloatingBar.classList.add('fs-hidden');
-      }, 2400);
+    function showToast(msg) {
+      el.toastMessage.textContent = msg;
+      el.toastBanner.classList.remove('translate-y-4', 'opacity-0');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.toastBanner.classList.add('translate-y-4', 'opacity-0'), 2500);
     }
-
-    async function enterFullscreen() {
-      state.isFullscreen = true;
-      document.body.classList.add('stage-fullscreen');
-      el.fsFloatingBar.classList.remove('hidden');
-      el.fsFloatingBar.classList.add('fs-hidden');
-      try {
-        if (document.documentElement.requestFullscreen) {
-          await document.documentElement.requestFullscreen();
-        }
-      } catch (_) {}
-      requestAnimationFrame(() => {
-        fitStageToContainer();
-        sendTimeToSandbox(state.currentTime, false);
-      });
-      showToast('Tap screen for controls • Ready to screen record');
+    function showError(msg) {
+      state.errors.push(String(msg));
+      el.errorText.textContent = state.errors.slice(-10).join('\n\n');
+      el.errorBar.classList.remove('hidden');
     }
-
-    async function exitFullscreen() {
-      state.isFullscreen = false;
-      clearTimeout(fsHideTimer);
-      document.body.classList.remove('stage-fullscreen');
-      el.fsFloatingBar.classList.add('hidden');
-      el.fsFloatingBar.classList.remove('fs-hidden');
-      try {
-        if (document.fullscreenElement && document.exitFullscreen) {
-          await document.exitFullscreen();
-        }
-      } catch (_) {}
-      requestAnimationFrame(() => {
-        fitStageToContainer();
-        sendTimeToSandbox(state.currentTime, false);
-      });
+    function hideError() { state.errors = []; el.errorText.textContent = ''; el.errorBar.classList.add('hidden'); }
+    function updateLineBadge() {
+      const s = el.codeEditor.value;
+      $('lineCountBadge').textContent = `${(s.match(/\n/g)||[]).length+1} lines`;
     }
-
-    el.fullscreenBtn.addEventListener('click', enterFullscreen);
-    el.fsExitBtn.addEventListener('click', (e) => { e.stopPropagation(); exitFullscreen(); });
-    el.fsRestartBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      state.currentTime = 0;
-      sendTimeToSandbox(0, false);
-      updateTimelineUI();
-      setPlaying(true);
-      showFsControlsTemporarily();
-    });
-    el.fsPlayPauseBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      setPlaying(!state.isPlaying);
-      showFsControlsTemporarily();
-    });
-    el.stageContainer.addEventListener('pointerdown', () => {
-      if (state.isFullscreen) showFsControlsTemporarily();
-    });
-    document.addEventListener('fullscreenchange', () => {
-      if (!document.fullscreenElement && state.isFullscreen) exitFullscreen();
-    });
-
-    // =========================================================================
-    // LIVE WEB AUDIO SFX PREVIEW
-    // =========================================================================
-    function ensureAudioContext() {
-      if (!liveAudioCtx) {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (AudioCtx) liveAudioCtx = new AudioCtx();
-      }
-      if (liveAudioCtx && liveAudioCtx.state === 'suspended') {
-        liveAudioCtx.resume().catch(() => {});
-      }
-      return liveAudioCtx;
-    }
-
-    function stopLiveAudio() {
-      if (liveAudioSource) {
-        try { liveAudioSource.stop(); } catch (_) {}
-        try { liveAudioSource.disconnect(); } catch (_) {}
-        liveAudioSource = null;
-      }
-    }
-
-    function startLiveAudioFrom(offsetSec) {
-      stopLiveAudio();
-      if (!liveAudioBuffer || state.isMuted || !state.isPlaying || state.isExporting) return;
-      const ctx = ensureAudioContext();
-      if (!ctx || ctx.state !== 'running') return;
-
-      const src = ctx.createBufferSource();
-      src.buffer = liveAudioBuffer;
-      src.loop = true;
-      src.loopStart = 0;
-      src.loopEnd = Math.min(liveAudioBuffer.duration, state.duration);
-      src.connect(ctx.destination);
-      const safeOffset = ((offsetSec % src.loopEnd) + src.loopEnd) % src.loopEnd;
-      src.start(0, safeOffset);
-      liveAudioSource = src;
-    }
-
-    async function loadPreviewSfx() {
-      stopLiveAudio();
-      liveAudioBuffer = null;
-      const sfx = await requestSfxBuffer(state.duration);
-      if (!sfx || sfx.none || sfx.error) return;
-
-      const ctx = ensureAudioContext();
-      if (!ctx) return;
-
-      const buf = ctx.createBuffer(sfx.numberOfChannels, sfx.length, sfx.sampleRate);
-      for (let c = 0; c < sfx.numberOfChannels; c++) {
-        buf.copyToChannel(new Float32Array(sfx.channels[c]), c);
-      }
-      liveAudioBuffer = buf;
-      if (state.isPlaying && !state.isMuted && !state.isExporting) {
-        startLiveAudioFrom(state.currentTime);
-      }
-    }
-
-    function updateMuteUI() {
-      el.audioOnIcon.classList.toggle('hidden', state.isMuted);
-      el.audioOffIcon.classList.toggle('hidden', !state.isMuted);
-    }
-
-    document.addEventListener('pointerdown', () => {
-      const ctx = ensureAudioContext();
-      if (ctx && ctx.state === 'running' && liveAudioBuffer && !liveAudioSource && state.isPlaying && !state.isMuted && !state.isExporting) {
-        startLiveAudioFrom(state.currentTime);
-      }
-    }, { passive: true });
-
-    // =========================================================================
-    // CORE HELPERS
-    // =========================================================================
-    function getTotalFrames() {
-      return Math.max(1, Math.round(state.duration * state.fps));
-    }
-
     function updateTimelineUI() {
-      const totalFrames = getTotalFrames();
-      el.timelineSlider.max = String(totalFrames - 1);
-      const currentFrame = Math.min(totalFrames - 1, Math.max(0, Math.round(state.currentTime * state.fps)));
-      el.timelineSlider.value = String(currentFrame);
+      const total = Math.max(1, Math.round(state.duration * state.fps));
+      el.timelineSlider.max = String(total - 1);
+      el.timelineSlider.value = String(Math.min(total - 1, Math.round(state.currentTime * state.fps)));
       el.timeReadout.textContent = `${state.currentTime.toFixed(2)}s / ${state.duration.toFixed(2)}s`;
     }
-
-    function setPlaying(playing) {
-      state.isPlaying = Boolean(playing);
-      el.playIcon.classList.toggle('hidden', state.isPlaying);
-      el.pauseIcon.classList.toggle('hidden', !state.isPlaying);
+    function setPlaying(p) {
+      state.isPlaying = Boolean(p);
+      el.playPauseBtn.textContent = state.isPlaying ? '❚❚' : '▶';
       el.fsPlayPauseBtn.textContent = state.isPlaying ? 'Pause' : 'Play';
-      state.lastRafTime = performance.now();
-      if (state.isPlaying) {
-        ensureAudioContext();
-        startLiveAudioFrom(state.currentTime);
-      } else {
-        stopLiveAudio();
-      }
+      state.lastRaf = performance.now();
     }
-
     function fitStageToContainer() {
       const rect = el.stageContainer.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-
-      const pad = state.isFullscreen ? 0 : (window.innerWidth < 640 ? 24 : 48);
-      const availW = Math.max(120, rect.width - pad);
-      const availH = Math.max(120, rect.height - pad);
-      const scale = Math.min(availW / state.width, availH / state.height);
-
+      if (!rect.width || !rect.height) return;
+      const pad = state.isFullscreen ? 0 : 32;
+      const scale = Math.min((rect.width - pad) / state.width, (rect.height - pad) / state.height);
       el.aspectFrame.style.width = `${Math.round(state.width * scale)}px`;
       el.aspectFrame.style.height = `${Math.round(state.height * scale)}px`;
-
       el.iframeScaler.style.width = `${state.width}px`;
       el.iframeScaler.style.height = `${state.height}px`;
       el.iframeScaler.style.transform = `scale(${scale})`;
-
       el.sandboxFrame.width = String(state.width);
       el.sandboxFrame.height = String(state.height);
     }
 
-    function sendTimeToSandbox(time, capture = false) {
-      if (!el.sandboxFrame.contentWindow) return;
-      el.sandboxFrame.contentWindow.postMessage({ type: 'RENDER_AT', time, capture }, '*');
-    }
-
-    function runSandbox(preserveTime = false) {
-      hideError();
-      stopLiveAudio();
-      liveAudioBuffer = null;
-      if (!preserveTime) state.currentTime = 0;
-      el.sandboxFrame.srcdoc = buildSandboxedDocument(el.codeEditor.value);
-      updateTimelineUI();
-    }
-
     // =========================================================================
-    // SANDBOX BRIDGE (Synchronous 3D WebGL Draw + Transparent SVG foreignObject)
+    // SHORT EXPORTER SANDBOX BOOTSTRAP (Cached SVG foreignObject + Zero-Copy I420)
     // =========================================================================
-    function buildSandboxedDocument(rawCode) {
-      const trimmed = rawCode.trim();
-      const isFullHtml = /<!doctype|<html|<body|<script/i.test(trimmed);
+    function bootstrap(EXPORT, SRC_W, SRC_H) {
+      var P = parent, V0 = 1000, XH = 'http://www.w3.org/1999/xhtml', SV = 'http://www.w3.org/2000/svg';
+      function send(m, tr) { try { m.src = 'se'; P.postMessage(m, '*', tr || []); } catch (e) {} }
+      addEventListener('error', function(e) {
+        var t = e.target;
+        if (t && t !== window && t.tagName) send({ type: 'error', msg: t.tagName + ' ' + (t.src || t.href || '') });
+        else send({ type: 'error', msg: String(e.message || '') });
+      }, true);
+      addEventListener('unhandledrejection', function(e) { send({ type: 'error', msg: String(e.reason) }); });
 
-      const bridgeScript = `
-<script>
-(function() {
-  const origGetContext = HTMLCanvasElement.prototype.getContext;
-  HTMLCanvasElement.prototype.getContext = function(type, attrs) {
-    if (type === 'webgl' || type === 'webgl2' || type === 'experimental-webgl') {
-      attrs = Object.assign({}, attrs, { preserveDrawingBuffer: true });
-    }
-    return origGetContext.call(this, type, attrs);
-  };
-
-  function sendError(errText) {
-    window.parent.postMessage({ type: 'SANDBOX_ERROR', text: String(errText) }, '*');
-  }
-
-  window.addEventListener('error', function(e) {
-    const loc = e.lineno ? ' (line ' + e.lineno + (e.colno ? ':' + e.colno : '') + ')' : '';
-    const stack = e.error && e.error.stack ? '\\n' + e.error.stack : '';
-    sendError(e.message + loc + stack);
-  });
-
-  window.addEventListener('unhandledrejection', function(e) {
-    const reason = e.reason && e.reason.stack ? e.reason.stack : e.reason;
-    sendError('Unhandled Promise Rejection: ' + reason);
-  });
-
-  function hasDomOverlays() {
-    const candidates = document.body.querySelectorAll('*');
-    for (const node of candidates) {
-      if (node.tagName === 'CANVAS' || node.tagName === 'SCRIPT' || node.tagName === 'STYLE') continue;
-      const style = window.getComputedStyle(node);
-      if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) continue;
-      if (node.tagName === 'SVG' || node.tagName === 'IMG') return true;
-      for (const c of node.childNodes) {
-        if (c.nodeType === 3 && c.textContent.trim().length > 0) return true;
-      }
-    }
-    return false;
-  }
-
-  async function ensureHtmlToImage() {
-    if (window.htmlToImage) return window.htmlToImage;
-    return new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      s.src = 'https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.min.js';
-      s.onload = () => resolve(window.htmlToImage);
-      s.onerror = () => reject(new Error('Failed to load html-to-image for DOM overlay capture'));
-      document.head.appendChild(s);
-    });
-  }
-
-  async function captureCompositeFrame(targetW, targetH, currentT) {
-    const w = Math.max(1, Number(targetW) || window.innerWidth || 1080);
-    const h = Math.max(1, Number(targetH) || window.innerHeight || 1920);
-
-    const out = document.createElement('canvas');
-    out.width = w;
-    out.height = h;
-    const ctx = out.getContext('2d');
-
-    ctx.fillStyle = '#0d1014';
-    ctx.fillRect(0, 0, w, h);
-
-    // Re-render synchronously right before reading the WebGL buffer
-    if (typeof window.renderAt === 'function') {
-      try { window.renderAt(currentT); } catch (_) {}
-    }
-
-    // 1. Draw every visible WebGL/2D canvas directly at full 1:1 resolution
-    const canvases = Array.from(document.querySelectorAll('canvas'));
-    for (const c of canvases) {
-      if (c.width === 0 || c.height === 0) continue;
-      const style = window.getComputedStyle(c);
-      if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) continue;
-      ctx.save();
-      ctx.globalAlpha = Number(style.opacity) || 1;
-      ctx.drawImage(c, 0, 0, w, h);
-      ctx.restore();
-    }
-
-    // 2. Capture HTML/CSS/SVG overlays with a strictly transparent background
-    if (hasDomOverlays()) {
-      try {
-        if (document.fonts && document.fonts.ready) {
-          await document.fonts.ready;
+      try { Object.defineProperty(window, 'devicePixelRatio', { get: function() { return 1; }, configurable: true }); } catch (e) {}
+      var oGC = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function(type, attrs) {
+        if (typeof type === 'string' && /^(experimental-)?webgl2?$/.test(type)) {
+          attrs = Object.assign({}, attrs || {}, { preserveDrawingBuffer: true });
         }
-        const hti = await ensureHtmlToImage();
-        const prevBodyBg = document.body.style.background;
-        const prevHtmlBg = document.documentElement.style.background;
-        document.body.style.background = 'transparent';
-        document.documentElement.style.background = 'transparent';
+        return oGC.call(this, type, attrs);
+      };
 
-        const overlayCanvas = await hti.toCanvas(document.body, {
-          width: w,
-          height: h,
-          pixelRatio: 1,
-          backgroundColor: 'rgba(0,0,0,0)',
-          skipAutoScale: true,
-          cacheBust: false,
-          style: {
-            background: 'transparent',
-            margin: '0',
-            width: w + 'px',
-            height: h + 'px'
-          },
-          filter: (node) => {
-            if (!node || !node.tagName) return true;
-            const tag = node.tagName.toUpperCase();
-            if (tag === 'CANVAS' || tag === 'SCRIPT') return false;
-            return true;
+      var rafCalls = 0, vnow = V0, rafQ = [], rafN = 0, hasR = false, animBorn = new WeakMap();
+      if (EXPORT) {
+        var RD = Date, E0 = RD.now();
+        var VD = function() {
+          if (!new.target) return RD();
+          if (!arguments.length) return new RD(E0 + vnow - V0);
+          return new (Function.prototype.bind.apply(RD, [null].concat([].slice.call(arguments))))();
+        };
+        VD.prototype = RD.prototype; VD.now = function() { return E0 + vnow - V0; };
+        try { window.Date = VD; } catch (e) {}
+        try { performance.now = function() { return vnow; }; } catch (e) {}
+        window.requestAnimationFrame = function(cb) { rafCalls++; rafQ.push({ id: ++rafN, cb: cb }); return rafN; };
+        window.cancelAnimationFrame = function(id) { rafQ = rafQ.filter(function(x) { return x.id !== id; }); };
+      }
+
+      setInterval(function() {
+        var cs = document.querySelectorAll('canvas'), a = 0;
+        for (var i = 0; i < cs.length; i++) { var r = cs[i].getBoundingClientRect(); a = Math.max(a, r.width * r.height); }
+        send({ type: 'info', canvases: cs.length, area: a, det: typeof window.renderAt === 'function', dur: +window.DURATION || 0, ready: document.readyState === 'complete' });
+      }, 200);
+
+      function stepAnims(tms) {
+        if (!document.getAnimations) return;
+        var as = document.getAnimations();
+        for (var k = 0; k < as.length; k++) {
+          var a = as[k], b = animBorn.get(a);
+          if (b === undefined) { b = tms; animBorn.set(a, b); }
+          try { if (a.playState === 'running') a.pause(); a.currentTime = tms - b; } catch (e) {}
+        }
+      }
+
+      var SKIPTAG = { script:1, style:1, link:1, meta:1, noscript:1, template:1, title:1, head:1, base:1, audio:1, source:1, track:1 };
+      var PLACE = { canvas:1, video:1, iframe:1, object:1, embed:1 };
+      var SKIPP = /^(animation|transition|--|scroll|overscroll|view-|timeline|container|will-change|cursor|pointer-events|user-select|resize|caret)/;
+      var INH = /^(color$|direction|font|letter-spacing|line-height|list-style|text-|visibility|white-space|word-|overflow-wrap|-webkit-text-|-webkit-font-smoothing|fill|stroke)/;
+      var ALWAYS = { width:1, height:1, 'inline-size':1, 'block-size':1, 'transform-origin':1 };
+      var SVGP = {}; ('opacity fill fill-opacity stroke stroke-width stroke-opacity stroke-dasharray stroke-dashoffset stroke-linecap stroke-linejoin visibility display transform transform-origin clip-path font-family font-size font-weight text-anchor dominant-baseline stop-color stop-opacity').split(' ').forEach(function(p){ SVGP[p]=1; });
+      var LAYOUTP = /^(display|position|width|height|min-|max-|margin|padding|border-[a-z]+-(width|style)|box-sizing|flex|align-|justify-|grid|gap|top|right|bottom|left|inset|overflow|line-height|font-size|white-space)/;
+      var BGP = ['background-color','background-image','background-position-x','background-position-y','background-size','background-repeat'];
+      var scratch = null, defCache = {}, imgCache = {}, ctxState = null;
+
+      function ensureScratch() {
+        if (scratch) return;
+        var h = document.createElement('div'); h.setAttribute('data-se-skip', '1');
+        h.style.cssText = 'all:initial;display:block;position:fixed;left:-99999px;top:0;width:300px;height:300px';
+        (document.body || document.documentElement).appendChild(h);
+        scratch = h.attachShadow({ mode: 'open' });
+      }
+      function defs(ns, tag) {
+        var key = ns + '|' + tag, r = defCache[key]; if (r) return r;
+        ensureScratch(); r = {};
+        var n = document.createElementNS(ns, tag); scratch.appendChild(n);
+        var cs = getComputedStyle(n);
+        for (var k = 0; k < cs.length; k++) r[cs[k]] = cs.getPropertyValue(cs[k]);
+        scratch.removeChild(n); defCache[key] = r; return r;
+      }
+      function styleOf(cs, pv, df, svg, only) {
+        var s = '', cur = {}, n = cs.length;
+        for (var k = 0; k < n; k++) {
+          var p = cs[k];
+          if (SKIPP.test(p) || (svg && !SVGP[p]) || (only && !only.test(p))) continue;
+          var v = cs.getPropertyValue(p); cur[p] = v;
+          if (ALWAYS[p]) { if (!svg) s += p + ':' + v + ';'; continue; }
+          if (pv && INH.test(p)) { if (v === pv[p]) continue; }
+          else if (v === df[p] && (!pv || v === pv[p])) continue;
+          s += p + ':' + v + ';';
+        }
+        return { s: s, cur: cur };
+      }
+      function oneLine(el) {
+        var top = null, any = false;
+        for (var c = el.firstChild; c; c = c.nextSibling) {
+          if (c.nodeType !== 3 || !/\S/.test(c.nodeValue)) continue;
+          var r = document.createRange(); r.selectNodeContents(c); var rs = r.getClientRects();
+          for (var i = 0; i < rs.length; i++) {
+            if (!rs[i].width) continue; any = true;
+            if (top === null) top = rs[i].top;
+            else if (Math.abs(rs[i].top - top) > 3 && rs[i].top > top + 3) return false;
           }
+        }
+        return any;
+      }
+      function pseudo(el, which, cur) {
+        var ps = getComputedStyle(el, which), c = ps.content;
+        if (!c || c === 'none' || c === 'normal' || ps.display === 'none') return null;
+        var m = /^"([\s\S]*)"$/.exec(c) || /^'([\s\S]*)'$/.exec(c), txt = m ? m[1] : '';
+        var s = document.createElementNS(XH, 'span'), r = styleOf(ps, cur, defs(XH, 'span'), false);
+        s.setAttribute('style', r.s + (ps.opacity === '0' ? 'visibility:hidden;' : ''));
+        if (txt) s.appendChild(document.createTextNode(txt));
+        return s;
+      }
+      function cloneEl(el, pv, mode, inSvg) {
+        var tag = el.localName, ns = el.namespaceURI, S = ctxState;
+        if (SKIPTAG[tag] || (el.hasAttribute && el.hasAttribute('data-se-skip'))) return null;
+        var cs = getComputedStyle(el); if (cs.display === 'none') return null;
+        var svg = ns === SV, isPath = S.path.has(el), isBody = el === document.body, ctag = tag, node;
+        var belowHide = mode === 'below' && !isPath;
+        if (belowHide && (cs.position === 'absolute' || cs.position === 'fixed')) return null;
+        var hide = belowHide || (!svg && PLACE[tag]) || cs.opacity === '0';
+        if (!svg && (isBody || PLACE[tag])) ctag = 'div';
+        try { node = document.createElementNS(svg ? SV : XH, ctag); } catch (e) { node = document.createElementNS(XH, 'div'); ctag = 'div'; }
+        var df = defs(svg ? SV : XH, ctag), r = styleOf(cs, pv, df, svg && inSvg, belowHide ? LAYOUTP : null), st = r.s;
+        if (svg) {
+          for (var a = 0; a < el.attributes.length; a++) {
+            var at = el.attributes[a];
+            if (at.name === 'style' || at.name === 'class') continue;
+            try { node.setAttributeNS(at.namespaceURI, at.name, at.value); } catch (e) {}
+          }
+        } else {
+          if (tag === 'br' || tag === 'wbr') { if (cs.display === 'inline') st = ''; }
+          if (!hide && cs.whiteSpace === 'normal' && oneLine(el)) st += 'white-space:nowrap;';
+          if ((isPath && mode === 'above') || (isBody && S.bodyProp)) st += 'background:none;box-shadow:none;border-color:transparent;outline:none;';
+        }
+        if (hide) st += 'visibility:hidden;';
+        node.setAttribute('style', st);
+        if (hide || tag === 'img') return node;
+        var inS = svg && (inSvg || tag === 'svg');
+        if (!svg && mode === 'above') { var b = pseudo(el, '::before', r.cur); if (b) node.appendChild(b); }
+        for (var c = el.firstChild; c; c = c.nextSibling) {
+          if (c.nodeType === 3) { if (mode === 'above') node.appendChild(document.createTextNode(c.nodeValue)); }
+          else if (c.nodeType === 1) { var k = cloneEl(c, r.cur, mode, inS); if (k) node.appendChild(k); }
+        }
+        if (!svg && mode === 'above') { var a2 = pseudo(el, '::after', r.cur); if (a2) node.appendChild(a2); }
+        return node;
+      }
+      function visAlpha(el) {
+        var a = 1;
+        for (var e = el; e && e.nodeType === 1; e = e.parentElement) {
+          var cs = getComputedStyle(e); if (cs.display === 'none') return 0;
+          if (e === el && cs.visibility === 'hidden') return 0;
+          a *= parseFloat(cs.opacity); if (!(a > 0)) return 0;
+        }
+        return a;
+      }
+      function bodyPropagates() {
+        var hcs = getComputedStyle(document.documentElement);
+        return hcs.backgroundImage === 'none' && /^rgba\(\d+, \d+, \d+, 0\)$|^transparent$/.test(hcs.backgroundColor);
+      }
+      function markup(mode, state, W, H) {
+        ctxState = state;
+        var hcs = getComputedStyle(document.documentElement), bcs = getComputedStyle(document.body);
+        var root = document.createElementNS(XH, 'div'), bg = '';
+        if (mode === 'below') {
+          var src = hcs;
+          if (bodyPropagates()) src = bcs;
+          BGP.forEach(function(p) { bg += p + ':' + src.getPropertyValue(p) + ';'; });
+        }
+        root.setAttribute('style', 'all:initial;display:block;position:relative;overflow:hidden;transform:translate(0,0);width:' + W + 'px;height:' + H + 'px;' + bg);
+        var bodyNode = cloneEl(document.body, defs(XH, 'div'), mode, false);
+        if (bodyNode) root.appendChild(bodyNode);
+        var x = new XMLSerializer().serializeToString(root).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '');
+        return '<svg xmlns="' + SV + '" width="' + W + '" height="' + H + '"><foreignObject x="0" y="0" width="' + W + '" height="' + H + '">' + x + '</foreignObject></svg>';
+      }
+
+      var cvM = null, cvF = null, cvO = null, slots = { below: { s: null, img: null }, above: { s: null, img: null } };
+      function loadSvg(str) {
+        return new Promise(function(res, rej) {
+          var im = new Image();
+          im.onload = function() { res(im); };
+          im.onerror = function() { rej(new Error('SVG decode failed')); };
+          im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(str);
         });
+      }
+      async function layerImg(slot, str) {
+        if (str === slot.s) return slot.img;
+        var img = null;
+        try { img = await loadSvg(str); try { await img.decode(); } catch (e) {} } catch (e) {}
+        slot.s = str; slot.img = img; return img;
+      }
 
-        document.body.style.background = prevBodyBg;
-        document.documentElement.style.background = prevHtmlBg;
+      async function doStep(d) {
+        var i = d.i, W = SRC_W, H = SRC_H, fps = d.fps || 30, tms = i * 1000 / fps, tt = i / fps;
+        vnow = V0 + tms;
+        if (i === 0) hasR = typeof window.renderAt === 'function';
+        if (hasR) window.renderAt(tt);
+        else { var q = rafQ; rafQ = []; for (var k = 0; k < q.length; k++) { try { q[k].cb(vnow); } catch (x) {} } }
+        stepAnims(tms);
 
-        if (overlayCanvas.width > 0 && overlayCanvas.height > 0) {
-          ctx.drawImage(overlayCanvas, 0, 0, w, h);
+        // 1. Copy every <canvas> synchronously right after renderAt(t)
+        if (!cvM) {
+          cvM = document.createElement('canvas'); cvM.width = W; cvM.height = H;
+          cvF = document.createElement('canvas'); cvF.width = W; cvF.height = H;
+          cvF.getContext('2d', { willReadFrequently: true, alpha: false });
         }
-      } catch (err) {
-        sendError('Overlay capture warning: ' + err.message);
-      }
-    }
-
-    return out.toDataURL('image/png');
-  }
-
-  window.addEventListener('message', function(event) {
-    const msg = event.data;
-    if (!msg || typeof msg !== 'object') return;
-
-    if (msg.type === 'SET_VIEWPORT') {
-      window.dispatchEvent(new Event('resize'));
-      if (typeof window.renderAt === 'function') {
-        try { window.renderAt(Number(msg.time) || 0); } catch (err) { sendError(err.stack || err.message); }
-      }
-      return;
-    }
-
-    if (msg.type === 'REQUEST_SFX_BUFFER') {
-      (async () => {
-        try {
-          if (typeof window.renderSFXBuffer === 'function') {
-            const buf = await window.renderSFXBuffer(Number(msg.duration) || window.DURATION || 8);
-            const channels = [];
-            const transfers = [];
-            for (let c = 0; c < buf.numberOfChannels; c++) {
-              const copy = buf.getChannelData(c).slice();
-              channels.push(copy.buffer);
-              transfers.push(copy.buffer);
-            }
-            window.parent.postMessage({
-              type: 'SFX_BUFFER_READY',
-              sampleRate: buf.sampleRate,
-              numberOfChannels: buf.numberOfChannels,
-              length: buf.length,
-              channels
-            }, '*', transfers);
-          } else {
-            window.parent.postMessage({ type: 'SFX_BUFFER_READY', none: true }, '*');
-          }
-        } catch (err) {
-          window.parent.postMessage({ type: 'SFX_BUFFER_READY', error: err.message }, '*');
+        var m = cvM.getContext('2d'); m.setTransform(1,0,0,1,0,0); m.globalAlpha = 1; m.clearRect(0,0,W,H);
+        var path = new Set(); path.add(document.body);
+        var cs = document.getElementsByTagName('canvas');
+        for (var j = 0; j < cs.length; j++) {
+          var c = cs[j]; if (c.hasAttribute('data-se-skip') || !c.width || !c.height) continue;
+          var al = visAlpha(c); if (!(al > 0)) continue;
+          var r = c.getBoundingClientRect(); if (r.width <= 0 || r.height <= 0) continue;
+          m.globalAlpha = al;
+          try { m.drawImage(c, r.left, r.top, r.width, r.height); } catch (e) {}
+          for (var e = c.parentElement; e; e = e.parentElement) path.add(e);
         }
-      })();
-      return;
-    }
 
-    if (msg.type !== 'RENDER_AT') return;
+        // 2. Serialize DOM overlays synchronously (with string cache)
+        var st = { path: path, bodyProp: bodyPropagates() };
+        var sBelow = markup('below', st, W, H), sAbove = markup('above', st, W, H);
+        var imgs = await Promise.all([layerImg(slots.below, sBelow), layerImg(slots.above, sAbove)]);
 
-    const t = Number(msg.time) || 0;
-    if (typeof window.renderAt === 'function') {
-      try {
-        window.renderAt(t);
-      } catch (err) {
-        sendError(err.stack || err.message);
-      }
-    }
+        var f = cvF.getContext('2d'); f.globalAlpha = 1; f.fillStyle = '#000'; f.fillRect(0,0,W,H);
+        if (imgs[0]) f.drawImage(imgs[0], 0, 0, W, H);
+        f.drawImage(cvM, 0, 0);
+        if (imgs[1]) f.drawImage(imgs[1], 0, 0, W, H);
 
-    if (msg.capture) {
-      requestAnimationFrame(async () => {
-        try {
-          const dataUrl = await captureCompositeFrame(window.innerWidth, window.innerHeight, t);
-          window.parent.postMessage({ type: 'FRAME_CAPTURED', dataUrl, time: t }, '*');
-        } catch (err) {
-          window.parent.postMessage({ type: 'FRAME_CAPTURED', error: err.message }, '*');
-        }
-      });
-    }
-  });
-
-  window.addEventListener('load', function() {
-    window.dispatchEvent(new Event('resize'));
-    setTimeout(() => {
-      window.parent.postMessage({
-        type: 'SANDBOX_READY',
-        duration: typeof window.DURATION === 'number' ? window.DURATION : null
-      }, '*');
-    }, 50);
-  });
-})();
-<\/script>`;
-
-      if (isFullHtml) {
-        if (/<head[^>]*>/i.test(trimmed)) {
-          return trimmed.replace(/<head([^>]*)>/i, `<head$1>${bridgeScript}`);
-        }
-        return bridgeScript + '\n' + trimmed;
-      }
-
-      return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  ${bridgeScript}
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"><\/script>
-</head>
-<body>
-<script>
-${trimmed}
-<\/script>
-</body>
-</html>`;
-    }
-
-    // =========================================================================
-    // UI HELPERS
-    // =========================================================================
-    let lineCountRaf = null;
-    function updateLineBadge() {
-      if (lineCountRaf) return;
-      lineCountRaf = requestAnimationFrame(() => {
-        lineCountRaf = null;
-        const code = el.codeEditor.value;
-        let lines = 1;
-        for (let i = 0; i < code.length; i++) if (code.charCodeAt(i) === 10) lines++;
-        el.lineCountBadge.textContent = `${lines.toLocaleString()} lines • ${code.length.toLocaleString()} chars`;
-      });
-    }
-
-    function showToast(message) {
-      el.toastMessage.textContent = message;
-      el.toastBanner.classList.remove('translate-y-4', 'opacity-0');
-      clearTimeout(showToast._timer);
-      showToast._timer = setTimeout(() => {
-        el.toastBanner.classList.add('translate-y-4', 'opacity-0');
-      }, 2600);
-    }
-
-    function showError(text) {
-      state.errors.push(String(text));
-      if (state.errors.length > 20) state.errors.shift();
-      el.errorCountBadge.textContent = String(state.errors.length);
-      el.errorText.textContent = state.errors.join('\n\n---\n\n');
-      el.errorBar.classList.remove('hidden');
-      if (window.innerWidth < 1024 && state.mobileView !== 'code') {
-        showToast('Runtime error — check Code tab');
-      }
-    }
-
-    function hideError() {
-      state.errors = [];
-      el.errorText.textContent = '';
-      el.errorBar.classList.add('hidden');
-    }
-
-    async function copyTextSafe(text) {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        try {
-          await navigator.clipboard.writeText(text);
-          return true;
-        } catch (_) {}
-      }
-      const temp = document.createElement('textarea');
-      temp.value = text;
-      temp.style.position = 'fixed';
-      temp.style.opacity = '0';
-      document.body.appendChild(temp);
-      temp.select();
-      const ok = document.execCommand('copy');
-      document.body.removeChild(temp);
-      return ok;
-    }
-
-    function applyArtifactTitleFromFile(fileName) {
-      const cleanedName = String(fileName || '').replace(/\.(html?|xhtml)$/i, '').trim() || 'Three.js Artifact';
-      el.artifactTitleLabel.innerHTML = `<span class="sm:hidden">${cleanedName}</span><span class="hidden sm:inline">${cleanedName}</span>`;
-      document.title = `${cleanedName} — Three.js Artifact Studio`;
-      el.editorFileLabel.textContent = fileName || 'index.html';
-    }
-
-    async function loadHtmlFileAndRun(file) {
-      if (!file) return;
-      const isHtml = /\.(html?|xhtml)$/i.test(file.name) || file.type === 'text/html';
-      if (!isHtml) {
-        showToast('Please select a .html or .htm file');
-        return;
-      }
-      try {
-        const text = await file.text();
-        if (!text.trim()) {
-          showToast('Selected HTML file is empty');
+        var OW = d.W || W, OH = d.H || H;
+        if (d.fmt !== 'i420') {
+          var opt = (OW !== W) ? { resizeWidth: OW, resizeHeight: OH, resizeQuality: 'high' } : undefined;
+          var bmp = await createImageBitmap(cvF, opt);
+          send({ type: 'frame', i: i, bmp: bmp }, [bmp]);
           return;
         }
-        el.codeEditor.value = text;
-        applyArtifactTitleFromFile(file.name);
-        updateLineBadge();
-        try { localStorage.setItem('threejs_artifact_code', text); } catch (_) {}
-        if (window.innerWidth < 1024) setMobileView('stage');
-        runSandbox();
-        showToast(`Loaded ${file.name}`);
-      } catch (err) {
-        showError(`Could not read file: ${err.message}`);
-      }
-    }
-
-    function playbackLoop(now) {
-      if (state.isPlaying && !state.isExporting) {
-        const dt = Math.min(0.1, (now - state.lastRafTime) / 1000);
-        state.lastRafTime = now;
-        const prev = state.currentTime;
-        state.currentTime = (state.currentTime + dt) % state.duration;
-        sendTimeToSandbox(state.currentTime, false);
-        updateTimelineUI();
-        if (state.currentTime < prev && liveAudioBuffer && !state.isMuted) {
-          startLiveAudioFrom(state.currentTime);
+        // Fast BT.709 limited-range I420 conversion (zero-copy ArrayBuffer transfer)
+        var src = cvF;
+        if (OW !== W) {
+          if (!cvO) cvO = document.createElement('canvas');
+          cvO.width = OW; cvO.height = OH;
+          var o = cvO.getContext('2d', { willReadFrequently: true, alpha: false });
+          o.imageSmoothingEnabled = true; o.imageSmoothingQuality = 'high'; o.drawImage(cvF, 0, 0, OW, OH);
+          src = cvO;
         }
-      } else {
-        state.lastRafTime = now;
+        var px = src.getContext('2d').getImageData(0, 0, OW, OH).data;
+        var out = new Uint8Array(OW * OH * 3 / 2), U = OW * OH, V = U + (U >> 2), hw = OW >> 1;
+        for (var y = 0; y < OH; y += 2) {
+          var r0 = y * OW * 4, r1 = r0 + OW * 4, y0 = y * OW, y1 = y0 + OW, co = (y >> 1) * hw;
+          for (var x = 0; x < OW; x += 2) {
+            var a = r0 + x * 4, b = a + 4, c2 = r1 + x * 4, e2 = c2 + 4;
+            var R0 = px[a], G0 = px[a+1], B0 = px[a+2], R1 = px[b], G1 = px[b+1], B1 = px[b+2];
+            var R2 = px[c2], G2 = px[c2+1], B2 = px[c2+2], R3 = px[e2], G3 = px[e2+1], B3 = px[e2+2];
+            out[y0+x] = ((47*R0+157*G0+16*B0+128)>>8)+16; out[y0+x+1] = ((47*R1+157*G1+16*B1+128)>>8)+16;
+            out[y1+x] = ((47*R2+157*G2+16*B2+128)>>8)+16; out[y1+x+1] = ((47*R3+157*G3+16*B3+128)>>8)+16;
+            var R = R0+R1+R2+R3, G = G0+G1+G2+G3, B = B0+B1+B2+B3, o2 = co+(x>>1);
+            out[U+o2] = ((-26*R-87*G+113*B+512)>>10)+128;
+            out[V+o2] = ((113*R-102*G-11*B+512)>>10)+128;
+          }
+        }
+        send({ type: 'frame', i: i, buf: out.buffer }, [out.buffer]);
       }
-      requestAnimationFrame(playbackLoop);
-    }
 
-    function requestCapturedFrame(time) {
-      return new Promise((resolve, reject) => {
-        const timeout = setTimeout(() => {
-          state.pendingFrameResolve = null;
-          reject(new Error(`Frame capture timed out at ${time.toFixed(2)}s`));
-        }, 15000);
-        state.pendingFrameResolve = (payload) => {
-          clearTimeout(timeout);
-          if (payload.error) reject(new Error(payload.error));
-          else resolve(payload);
-        };
-        sendTimeToSandbox(time, true);
-      });
-    }
-
-    function requestSfxBuffer(duration) {
-      return new Promise((resolve) => {
-        const timeout = setTimeout(() => {
-          state.pendingSfxResolve = null;
-          resolve({ none: true });
-        }, 8000);
-        state.pendingSfxResolve = (payload) => {
-          clearTimeout(timeout);
-          resolve(payload);
-        };
-        if (el.sandboxFrame.contentWindow) {
-          el.sandboxFrame.contentWindow.postMessage({ type: 'REQUEST_SFX_BUFFER', duration }, '*');
-        } else {
-          clearTimeout(timeout);
-          resolve({ none: true });
+      addEventListener('message', function(e) {
+        var d = e.data; if (!d || d.src !== 'se-cmd' || e.source !== P) return;
+        if (d.type === 'RENDER_AT' && typeof window.renderAt === 'function') {
+          try { window.renderAt(d.time); } catch (x) { send({ type: 'error', msg: String(x) }); }
+        } else if (d.type === 'step' && EXPORT) {
+          doStep(d).catch(function(x) { send({ type: 'error', msg: String(x && x.stack || x) }); });
         }
       });
     }
 
-    function loadImageFromDataUrl(dataUrl) {
-      return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = () => reject(new Error('Failed to decode captured frame'));
-        img.src = dataUrl;
-      });
+    function inject(html, exportMode) {
+      const tag = `<script>(${bootstrap.toString()})(${exportMode ? 'true' : 'false'}, ${state.width}, ${state.height})<\/script>`;
+      const m = /<head[^>]*>/i.exec(html);
+      if (m) return html.slice(0, m.index + m[0].length) + tag + html.slice(m.index + m[0].length);
+      return tag + html;
     }
 
-    window.addEventListener('message', (event) => {
-      if (event.source !== el.sandboxFrame.contentWindow) return;
-      const msg = event.data;
-      if (!msg || typeof msg !== 'object') return;
-      if (msg.type === 'SANDBOX_ERROR') {
-        showError(msg.text);
-      } else if (msg.type === 'SANDBOX_READY') {
-        if (msg.duration && msg.duration > 0) {
-          state.duration = msg.duration;
-          el.durationInput.value = msg.duration;
+    function loadPage(exportMode) {
+      state.info = null;
+      if (!exportMode) hideError();
+      el.sandboxFrame.srcdoc = inject(el.codeEditor.value.trim(), exportMode);
+    }
+
+    window.addEventListener('message', (e) => {
+      const d = e.data;
+      if (!d || d.src !== 'se' || e.source !== el.sandboxFrame.contentWindow) return;
+      if (d.type === 'info') {
+        state.info = d;
+        if (d.dur > 0 && !state.isExporting && Number(el.durationInput.value) !== d.dur) {
+          state.duration = d.dur;
+          el.durationInput.value = d.dur;
           updateTimelineUI();
         }
-        sendTimeToSandbox(state.currentTime, false);
-        loadPreviewSfx();
-      } else if (msg.type === 'FRAME_CAPTURED' && state.pendingFrameResolve) {
-        const resolve = state.pendingFrameResolve;
-        state.pendingFrameResolve = null;
-        resolve(msg);
-      } else if (msg.type === 'SFX_BUFFER_READY' && state.pendingSfxResolve) {
-        const resolve = state.pendingSfxResolve;
-        state.pendingSfxResolve = null;
-        resolve(msg);
+      } else if (d.type === 'error') {
+        showError(d.msg);
+      } else if (d.type === 'frame' && state.pendingFrame && state.pendingFrame.i === d.i) {
+        const p = state.pendingFrame; state.pendingFrame = null; p.res(d);
+      } else if (d.type === 'frame' && d.bmp) {
+        d.bmp.close();
       }
     });
 
-    // =========================================================================
-    // EXPORT PREVIEW MODAL
-    // =========================================================================
-    function openExportPreview(blob, filename) {
-      if (state.lastExportUrl) URL.revokeObjectURL(state.lastExportUrl);
-      const url = URL.createObjectURL(blob);
-      state.lastExportUrl = url;
-      state.lastExportFilename = filename;
-      el.exportedVideoEl.src = url;
-      el.videoPreviewModal.classList.remove('hidden');
-      el.videoPreviewModal.classList.add('flex');
+    function waitReady(timeoutMs = 20000) {
+      return new Promise((res, rej) => {
+        const t0 = Date.now();
+        (function poll() {
+          if (state.info && state.info.ready && state.info.canvases > 0 && state.info.area > 0) return setTimeout(res, 350);
+          if (Date.now() - t0 > timeoutMs) return rej(new Error('Animation timed out waiting for canvas'));
+          setTimeout(poll, 150);
+        })();
+      });
     }
 
-    el.downloadExportBtn.addEventListener('click', () => {
-      if (!state.lastExportUrl) return;
-      const a = document.createElement('a');
-      a.href = state.lastExportUrl;
-      a.download = state.lastExportFilename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      showToast('Download started');
-    });
+    function askFrame(i, W, H, fmt) {
+      return new Promise((res, rej) => {
+        state.pendingFrame = { i, res, rej };
+        el.sandboxFrame.contentWindow.postMessage({ src: 'se-cmd', type: 'step', i, W, H, fmt, fps: state.fps }, '*');
+      });
+    }
 
-    el.closePreviewModalBtn.addEventListener('click', () => {
-      el.videoPreviewModal.classList.add('hidden');
-      el.videoPreviewModal.classList.remove('flex');
-      el.exportedVideoEl.pause();
-    });
+    function waitQueue(enc, max) {
+      return new Promise((res) => {
+        if (enc.encodeQueueSize <= max) return res();
+        const h = () => { if (enc.encodeQueueSize <= max) { enc.removeEventListener('dequeue', h); res(); } };
+        enc.addEventListener('dequeue', h);
+      });
+    }
 
-    // =========================================================================
-    // DETERMINISTIC WEBCODECS MP4 EXPORT (Zero Popup + Embedded AAC SFX)
-    // =========================================================================
-    async function exportDeterministicMp4() {
+    const I420CS = { primaries: 'bt709', transfer: 'bt709', matrix: 'bt709', fullRange: false };
+    function i420Ok(W, H) {
+      try { const f = new VideoFrame(new Uint8Array(W*H*3/2), { format:'I420', codedWidth:W, codedHeight:H, timestamp:0, colorSpace:I420CS }); f.close(); return true; }
+      catch (e) { return false; }
+    }
+
+    async function exportMp4() {
       if (state.isExporting) return;
-
       if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') {
-        showToast('WebCodecs MP4 export requires desktop Chrome or Edge');
+        showToast('WebCodecs requires desktop Chrome or Edge');
         return;
       }
-
       let Mp4Muxer;
-      try {
-        Mp4Muxer = await import('https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.mjs');
-      } catch (_) {
-        showToast('Failed to load MP4 muxer');
-        return;
+      try { Mp4Muxer = await import('https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.mjs'); }
+      catch (_) { showToast('Failed to load MP4 muxer'); return; }
+
+      const W = state.width, H = state.height, FPS = state.fps, N = Math.round(state.duration * FPS);
+      const bitrate = W >= 1000 ? 12000000 : 8000000;
+      let cfg = null;
+      for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.42E028']) {
+        for (const hw of ['no-preference', 'prefer-software']) {
+          const c = { codec, width: W, height: H, bitrate, framerate: FPS, latencyMode: 'quality', avc: { format: 'avc' }, hardwareAcceleration: hw };
+          try { const s = await VideoEncoder.isConfigSupported(c); if (s && s.supported) { cfg = c; break; } } catch (_) {}
+        }
+        if (cfg) break;
       }
+      if (!cfg) { showToast('No supported H.264 encoder found'); return; }
 
       const wasPlaying = state.isPlaying;
       setPlaying(false);
-      stopLiveAudio();
-      state.isExporting = true;
-      state.cancelExportRequested = false;
-
-      const { width, height, fps, duration } = state;
-      const totalFrames = getTotalFrames();
-
-      el.exportBtnLabel.textContent = 'Exporting…';
-      el.exportMp4Btn.disabled = true;
+      state.isExporting = true; state.cancelled = false;
+      el.exportBtnLabel.textContent = 'Exporting…'; el.exportMp4Btn.disabled = true;
       el.exportProgressPill.classList.remove('hidden');
-      el.exportProgressBar.style.width = '0%';
-      el.exportPercent.textContent = '0%';
-      el.exportFrameCounter.textContent = `0 / ${totalFrames}`;
-      el.exportSubtext.textContent = 'Preparing SFX audio…';
+      el.exportSubtext.textContent = 'Loading clean export stage…';
+      el.exportProgressBar.style.width = '0%'; el.exportPercent.textContent = '0%';
 
-      const sfx = await requestSfxBuffer(duration);
-      const canEncodeAudio =
-        sfx && !sfx.none && !sfx.error &&
-        typeof AudioEncoder !== 'undefined' &&
-        typeof AudioData !== 'undefined';
-
-      let audioConfig = null;
-      if (canEncodeAudio) {
-        try {
-          const support = await AudioEncoder.isConfigSupported({
-            codec: 'mp4a.40.2',
-            sampleRate: sfx.sampleRate,
-            numberOfChannels: Math.min(2, sfx.numberOfChannels),
-            bitrate: 128000
-          });
-          if (support.supported) {
-            audioConfig = {
-              codec: 'mp4a.40.2',
-              sampleRate: sfx.sampleRate,
-              numberOfChannels: Math.min(2, sfx.numberOfChannels),
-              bitrate: 128000
-            };
-          }
-        } catch (_) {}
-      }
-
-      el.exportSubtext.textContent = audioConfig
-        ? `${width}×${height} • ${fps} FPS • AAC Audio`
-        : `${width}×${height} • ${fps} FPS • Video only`;
-
-      const offscreen = document.createElement('canvas');
-      offscreen.width = width;
-      offscreen.height = height;
-      const offCtx = offscreen.getContext('2d');
-
+      let enc = null;
       try {
-        const muxerOptions = {
-          target: new Mp4Muxer.ArrayBufferTarget(),
-          video: { codec: 'avc', width, height },
-          fastStart: 'in-memory'
-        };
-        if (audioConfig) {
-          muxerOptions.audio = {
-            codec: 'aac',
-            sampleRate: audioConfig.sampleRate,
-            numberOfChannels: audioConfig.numberOfChannels
-          };
-        }
+        loadPage(true);
+        await waitReady(20000);
+        const fmt = i420Ok(W, H) ? 'i420' : 'bitmap';
+        const muxer = new Mp4Muxer.Muxer({ target: new Mp4Muxer.ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H, frameRate: FPS }, fastStart: 'in-memory' });
+        let encErr = null;
+        enc = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: (e) => { encErr = e; } });
+        enc.configure(cfg);
 
-        const muxer = new Mp4Muxer.Muxer(muxerOptions);
+        const t0 = performance.now();
+        for (let i = 0; i < N; i++) {
+          if (state.cancelled) throw new Error('CANCELLED');
+          if (encErr) throw encErr;
+          const fr = await askFrame(i, W, H, fmt);
+          const fi = { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) };
+          let vf;
+          if (fr.buf) { fi.format = 'I420'; fi.codedWidth = W; fi.codedHeight = H; fi.colorSpace = I420CS; vf = new VideoFrame(new Uint8Array(fr.buf), fi); }
+          else { vf = new VideoFrame(fr.bmp, fi); fr.bmp.close(); }
+          await waitQueue(enc, 4);
+          enc.encode(vf, { keyFrame: i % 60 === 0 });
+          vf.close();
 
-        let encoderError = null;
-        const videoEncoder = new VideoEncoder({
-          output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
-          error: (e) => { encoderError = e; }
-        });
-
-        const bitrate = Math.round(width * height * fps * 0.22);
-        const codecs = ['avc1.640033', 'avc1.4d0032', 'avc1.420034', 'avc1.42E01F'];
-        let selectedCodec = codecs[0];
-        for (const candidate of codecs) {
-          const support = await VideoEncoder.isConfigSupported({ codec: candidate, width, height, bitrate, framerate: fps });
-          if (support.supported) { selectedCodec = candidate; break; }
-        }
-        videoEncoder.configure({ codec: selectedCodec, width, height, bitrate, framerate: fps });
-
-        if (audioConfig) {
-          const audioEncoder = new AudioEncoder({
-            output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
-            error: (e) => { encoderError = e; }
-          });
-          audioEncoder.configure(audioConfig);
-
-          const chCount = audioConfig.numberOfChannels;
-          const totalSamples = sfx.length;
-          const chunkSize = 1024;
-          const chArrays = sfx.channels.slice(0, chCount).map((buf) => new Float32Array(buf));
-
-          for (let offset = 0; offset < totalSamples; offset += chunkSize) {
-            const len = Math.min(chunkSize, totalSamples - offset);
-            const planar = new Float32Array(len * chCount);
-            for (let c = 0; c < chCount; c++) {
-              planar.set(chArrays[c].subarray(offset, offset + len), c * len);
-            }
-            const audioData = new AudioData({
-              format: 'f32-planar',
-              sampleRate: audioConfig.sampleRate,
-              numberOfFrames: len,
-              numberOfChannels: chCount,
-              timestamp: Math.round((offset / audioConfig.sampleRate) * 1_000_000),
-              data: planar
-            });
-            audioEncoder.encode(audioData);
-            audioData.close();
-          }
-          await audioEncoder.flush();
-          audioEncoder.close();
-        }
-
-        for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
-          if (state.cancelExportRequested) throw new Error('CANCELLED');
-          if (encoderError) throw encoderError;
-
-          const t = frameIdx / fps;
-          state.currentTime = t;
-          updateTimelineUI();
-
-          const captured = await requestCapturedFrame(t);
-          const img = await loadImageFromDataUrl(captured.dataUrl);
-
-          offCtx.clearRect(0, 0, width, height);
-          offCtx.drawImage(img, 0, 0, width, height);
-
-          const videoFrame = new VideoFrame(offscreen, {
-            timestamp: Math.round((frameIdx * 1_000_000) / fps),
-            duration: Math.round(1_000_000 / fps)
-          });
-
-          videoEncoder.encode(videoFrame, { keyFrame: frameIdx % (fps * 2) === 0 });
-          videoFrame.close();
-
-          if (videoEncoder.encodeQueueSize > 8) await videoEncoder.flush();
-
-          const pct = Math.round(((frameIdx + 1) / totalFrames) * 100);
+          const pct = Math.round(((i + 1) / N) * 100);
+          const elSec = (performance.now() - t0) / 1000;
+          const left = Math.max(0, Math.round(elSec / (i + 1) * (N - i - 1)));
           el.exportProgressBar.style.width = `${pct}%`;
           el.exportPercent.textContent = `${pct}%`;
-          el.exportFrameCounter.textContent = `${frameIdx + 1} / ${totalFrames}`;
+          el.exportFrameCounter.textContent = `${i + 1} / ${N}`;
+          el.exportSubtext.textContent = i > 4 ? `~${left >= 90 ? Math.round(left/60)+' min' : left+' s'} left` : 'Rendering…';
           el.exportBtnLabel.textContent = `${pct}%`;
         }
 
         el.exportSubtext.textContent = 'Finalizing MP4…';
-        await videoEncoder.flush();
-        videoEncoder.close();
+        await enc.flush(); enc.close(); enc = null;
         muxer.finalize();
 
         const blob = new Blob([muxer.target.buffer], { type: 'video/mp4' });
-        openExportPreview(blob, `threejs-artifact-${width}x${height}-${fps}fps.mp4`);
-        showToast(audioConfig ? 'MP4 with SFX ready' : 'MP4 ready (video only)');
+        if (state.lastExportUrl) URL.revokeObjectURL(state.lastExportUrl);
+        state.lastExportUrl = URL.createObjectURL(blob);
+        state.lastExportName = `short-${W}x${H}-${FPS}fps.mp4`;
+        el.exportedVideoEl.src = state.lastExportUrl;
+        el.videoPreviewModal.classList.remove('hidden'); el.videoPreviewModal.classList.add('flex');
+        showToast('MP4 ready!');
       } catch (err) {
-        if (err.message === 'CANCELLED') showToast('Export canceled');
-        else { showError(`Export failed: ${err.message}`); showToast('Export failed — see console'); }
+        if (err.message === 'CANCELLED') showToast('Export cancelled');
+        else showError('Export failed: ' + err.message);
       } finally {
-        state.isExporting = false;
+        try { if (enc && enc.state !== 'closed') enc.close(); } catch (_) {}
+        state.isExporting = false; state.pendingFrame = null;
         el.exportProgressPill.classList.add('hidden');
-        el.exportBtnLabel.textContent = 'Export MP4';
-        el.exportMp4Btn.disabled = false;
+        el.exportBtnLabel.textContent = 'Export MP4'; el.exportMp4Btn.disabled = false;
+        loadPage(false);
         if (wasPlaying) setPlaying(true);
       }
     }
 
-    // =========================================================================
-    // URL HASH SHARING
-    // =========================================================================
-    async function compressCodeToHash(text) {
-      if (typeof CompressionStream === 'undefined') return btoa(unescape(encodeURIComponent(text)));
-      const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('deflate-raw'));
-      const buf = await new Response(stream).arrayBuffer();
-      const bytes = new Uint8Array(buf);
-      let bin = '';
-      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-      return 'z:' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    // Playback loop
+    function loop(now) {
+      if (state.isPlaying && !state.isExporting && el.sandboxFrame.contentWindow) {
+        const dt = Math.min(0.1, (now - state.lastRaf) / 1000);
+        state.lastRaf = now;
+        state.currentTime = (state.currentTime + dt) % state.duration;
+        el.sandboxFrame.contentWindow.postMessage({ src: 'se-cmd', type: 'RENDER_AT', time: state.currentTime }, '*');
+        updateTimelineUI();
+      } else { state.lastRaf = now; }
+      requestAnimationFrame(loop);
     }
 
-    async function decompressCodeFromHash(hashStr) {
-      const clean = hashStr.replace(/^#/, '');
-      if (!clean) return null;
-      if (clean.startsWith('z:') && typeof DecompressionStream !== 'undefined') {
-        const b64 = clean.slice(2).replace(/-/g, '+').replace(/_/g, '/');
-        const bin = atob(b64);
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-        return await new Response(stream).text();
-      }
-      return decodeURIComponent(escape(atob(clean)));
-    }
-
-    // =========================================================================
-    // EVENTS & INIT
-    // =========================================================================
-    function setMobileView(view) {
-      state.mobileView = view;
-      const showCode = view === 'code';
-      el.editorPane.classList.toggle('hidden', !showCode);
-      el.editorPane.classList.toggle('flex', showCode);
-      el.previewPane.classList.toggle('hidden', showCode);
-      el.previewPane.classList.toggle('flex', !showCode);
-      el.mobileTabStage.setAttribute('aria-pressed', String(!showCode));
-      el.mobileTabCode.setAttribute('aria-pressed', String(showCode));
-
-      if (!showCode) {
-        el.mobileTabStage.className = 'min-h-9 px-3 rounded-md text-xs font-semibold bg-[#48484A] text-[#FFFFFF] flex items-center justify-center transition';
-        el.mobileTabCode.className = 'min-h-9 px-3 rounded-md text-xs font-medium text-[#AEAEB2] hover:text-[#FFFFFF] flex items-center justify-center transition';
-        requestAnimationFrame(() => { fitStageToContainer(); sendTimeToSandbox(state.currentTime, false); });
-      } else {
-        el.mobileTabCode.className = 'min-h-9 px-3 rounded-md text-xs font-semibold bg-[#48484A] text-[#FFFFFF] flex items-center justify-center transition';
-        el.mobileTabStage.className = 'min-h-9 px-3 rounded-md text-xs font-medium text-[#AEAEB2] hover:text-[#FFFFFF] flex items-center justify-center transition';
-        updateLineBadge();
-      }
-    }
-
-    function syncResponsivePanels() {
-      if (state.isFullscreen) {
-        requestAnimationFrame(fitStageToContainer);
-        return;
-      }
-      if (window.innerWidth >= 1024) {
-        el.editorPane.classList.remove('flex');
-        el.previewPane.classList.remove('hidden');
-        el.previewPane.classList.add('flex');
-        el.editorPane.classList.toggle('hidden', !state.editorVisible);
-      } else {
-        setMobileView(state.mobileView);
-      }
+    // Fullscreen
+    let fsTimer = null;
+    const showFs = () => { el.fsFloatingBar.classList.remove('fs-hidden'); clearTimeout(fsTimer); fsTimer = setTimeout(() => { if (state.isFullscreen) el.fsFloatingBar.classList.add('fs-hidden'); }, 2400); };
+    $('fullscreenBtn').onclick = async () => {
+      state.isFullscreen = true; document.body.classList.add('stage-fullscreen');
+      el.fsFloatingBar.classList.remove('hidden'); el.fsFloatingBar.classList.add('fs-hidden');
+      try { await document.documentElement.requestFullscreen?.(); } catch (_) {}
       requestAnimationFrame(fitStageToContainer);
-    }
+    };
+    const exitFs = async () => {
+      state.isFullscreen = false; clearTimeout(fsTimer); document.body.classList.remove('stage-fullscreen');
+      el.fsFloatingBar.classList.add('hidden');
+      try { if (document.fullscreenElement) await document.exitFullscreen?.(); } catch (_) {}
+      requestAnimationFrame(fitStageToContainer);
+    };
+    $('fsExitBtn').onclick = (e) => { e.stopPropagation(); exitFs(); };
+    $('fsRestartBtn').onclick = (e) => { e.stopPropagation(); state.currentTime = 0; setPlaying(true); showFs(); };
+    el.fsPlayPauseBtn.onclick = (e) => { e.stopPropagation(); setPlaying(!state.isPlaying); showFs(); };
+    el.stageContainer.addEventListener('pointerdown', () => { if (state.isFullscreen) showFs(); });
+    document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && state.isFullscreen) exitFs(); });
 
-    el.mobileTabStage.addEventListener('click', () => setMobileView('stage'));
-    el.mobileTabCode.addEventListener('click', () => setMobileView('code'));
-    window.addEventListener('resize', syncResponsivePanels);
-
-    el.toggleEditorBtn.addEventListener('click', () => {
-      if (window.innerWidth < 1024) { setMobileView(state.mobileView === 'code' ? 'stage' : 'code'); return; }
+    // Events
+    $('toggleEditorBtn').onclick = () => {
       state.editorVisible = !state.editorVisible;
       el.editorPane.classList.toggle('hidden', !state.editorVisible);
-      el.toggleEditorLabel.textContent = state.editorVisible ? 'Hide Code' : 'Show Code';
+      $('toggleEditorLabel').textContent = state.editorVisible ? 'Hide Code' : 'Show Code';
       requestAnimationFrame(fitStageToContainer);
-    });
+    };
+    $('mobileTabStage').onclick = () => { el.editorPane.classList.add('hidden'); el.editorPane.classList.remove('flex'); el.previewPane.classList.remove('hidden'); el.previewPane.classList.add('flex'); requestAnimationFrame(fitStageToContainer); };
+    $('mobileTabCode').onclick = () => { el.editorPane.classList.remove('hidden'); el.editorPane.classList.add('flex'); el.previewPane.classList.add('hidden'); el.previewPane.classList.remove('flex'); updateLineBadge(); };
+    el.resolutionSelect.onchange = () => { [state.width, state.height] = el.resolutionSelect.value.split('x').map(Number); fitStageToContainer(); loadPage(false); };
+    el.fpsSelect.onchange = () => { state.fps = Number(el.fpsSelect.value) || 30; updateTimelineUI(); };
+    el.durationInput.onchange = () => { state.duration = Math.max(1, Math.min(120, Number(el.durationInput.value) || 8)); updateTimelineUI(); };
+    el.playPauseBtn.onclick = () => setPlaying(!state.isPlaying);
+    el.timelineSlider.oninput = () => { setPlaying(false); state.currentTime = Number(el.timelineSlider.value) / state.fps; el.sandboxFrame.contentWindow?.postMessage({ src:'se-cmd', type:'RENDER_AT', time: state.currentTime }, '*'); updateTimelineUI(); };
+    el.codeEditor.oninput = () => { updateLineBadge(); try { localStorage.setItem('threejs_artifact_code', el.codeEditor.value); } catch (_) {} };
+    $('uploadHtmlBtn').onclick = () => { $('htmlFileInput').value = ''; $('htmlFileInput').click(); };
+    $('htmlFileInput').onchange = async (e) => { const f = e.target.files?.[0]; if (!f) return; el.codeEditor.value = await f.text(); updateLineBadge(); loadPage(false); showToast('Loaded ' + f.name); };
+    $('pasteRunBtn').onclick = async () => { try { const t = await navigator.clipboard.readText(); if (t.trim()) { el.codeEditor.value = t; updateLineBadge(); loadPage(false); showToast('Pasted & running'); } } catch (_) { showToast('Press Ctrl+V in editor'); } };
+    $('clearBtn').onclick = () => { el.codeEditor.value = ''; updateLineBadge(); };
+    $('runBtn').onclick = () => { loadPage(false); showToast('Running code'); };
+    $('dismissErrorBtn').onclick = hideError;
+    el.exportMp4Btn.onclick = exportMp4;
+    el.cancelExportBtn.onclick = () => { state.cancelled = true; if (state.pendingFrame) { state.pendingFrame.rej(new Error('CANCELLED')); state.pendingFrame = null; } };
+    $('downloadExportBtn').onclick = () => { if (!state.lastExportUrl) return; const a = document.createElement('a'); a.href = state.lastExportUrl; a.download = state.lastExportName; document.body.appendChild(a); a.click(); document.body.removeChild(a); };
+    $('closePreviewModalBtn').onclick = () => { el.videoPreviewModal.classList.add('hidden'); el.videoPreviewModal.classList.remove('flex'); el.exportedVideoEl.pause(); };
+    window.addEventListener('resize', fitStageToContainer);
 
-    el.resolutionSelect.addEventListener('change', () => {
-      const [w, h] = el.resolutionSelect.value.split('x').map(Number);
-      state.width = w; state.height = h;
-      fitStageToContainer();
-      if (el.sandboxFrame.contentWindow) {
-        el.sandboxFrame.contentWindow.postMessage({ type: 'SET_VIEWPORT', width: w, height: h, time: state.currentTime }, '*');
-      }
-      runSandbox(true);
-    });
-
-    el.fpsSelect.addEventListener('change', () => {
-      state.fps = Number(el.fpsSelect.value) || 30;
-      updateTimelineUI();
-    });
-
-    el.durationInput.addEventListener('change', () => {
-      const val = Math.max(0.5, Math.min(300, Number(el.durationInput.value) || 8));
-      state.duration = val; el.durationInput.value = val;
-      if (state.currentTime > val) state.currentTime = 0;
-      updateTimelineUI();
-      if (liveAudioBuffer && state.isPlaying && !state.isMuted) {
-        startLiveAudioFrom(state.currentTime);
-      }
-    });
-
-    el.codeEditor.addEventListener('input', () => {
-      updateLineBadge();
-      try { localStorage.setItem('threejs_artifact_code', el.codeEditor.value); } catch (_) {}
-    });
-
-    el.codeEditor.addEventListener('keydown', (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-        e.preventDefault(); runSandbox(); showToast('Running code');
-      } else if (e.key === 'Tab') {
-        e.preventDefault();
-        const s = el.codeEditor.selectionStart, end = el.codeEditor.selectionEnd;
-        el.codeEditor.value = el.codeEditor.value.slice(0, s) + '  ' + el.codeEditor.value.slice(end);
-        el.codeEditor.selectionStart = el.codeEditor.selectionEnd = s + 2;
-        updateLineBadge();
-      }
-    });
-
-    el.uploadHtmlBtn.addEventListener('click', () => {
-      el.htmlFileInput.value = '';
-      el.htmlFileInput.click();
-    });
-
-    el.htmlFileInput.addEventListener('change', async (e) => {
-      await loadHtmlFileAndRun(e.target.files && e.target.files[0]);
-    });
-
-    el.pasteRunBtn.addEventListener('click', async () => {
-      try {
-        const text = await navigator.clipboard.readText();
-        if (!text || !text.trim()) { showToast('Clipboard is empty'); return; }
-        el.codeEditor.value = text;
-        updateLineBadge();
-        try { localStorage.setItem('threejs_artifact_code', text); } catch (_) {}
-        if (window.innerWidth < 1024) setMobileView('stage');
-        runSandbox();
-        showToast('Pasted & running');
-      } catch (_) {
-        el.codeEditor.focus();
-        showToast('Press Ctrl+V / Cmd+V in editor (clipboard blocked)');
-      }
-    });
-
-    let dragCounter = 0;
-    const hasFiles = (e) => Boolean(e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files'));
-    el.editorPane.addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); dragCounter++; el.dropzoneOverlay.classList.remove('hidden'); });
-    el.editorPane.addEventListener('dragover', (e) => { if (!hasFiles(e)) return; e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; el.dropzoneOverlay.classList.remove('hidden'); });
-    el.editorPane.addEventListener('dragleave', (e) => { if (!hasFiles(e)) return; e.preventDefault(); dragCounter = Math.max(0, dragCounter - 1); if (dragCounter === 0) el.dropzoneOverlay.classList.add('hidden'); });
-    el.editorPane.addEventListener('drop', async (e) => {
-      if (!hasFiles(e)) return;
-      e.preventDefault(); dragCounter = 0; el.dropzoneOverlay.classList.add('hidden');
-      await loadHtmlFileAndRun(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]);
-    });
-
-    el.clearBtn.addEventListener('click', () => {
-      el.codeEditor.value = ''; updateLineBadge(); el.codeEditor.focus();
-      try { localStorage.removeItem('threejs_artifact_code'); } catch (_) {}
-    });
-
-    el.runBtn.addEventListener('click', () => {
-      if (!el.codeEditor.value.trim()) { showToast('Paste Three.js code first'); el.codeEditor.focus(); return; }
-      ensureAudioContext();
-      if (window.innerWidth < 1024) setMobileView('stage');
-      runSandbox();
-      showToast('Running code');
-    });
-
-    el.copyErrorBtn.addEventListener('click', async () => {
-      const ok = await copyTextSafe(el.errorText.textContent);
-      showToast(ok ? 'Error copied to clipboard' : 'Could not copy error');
-    });
-
-    el.dismissErrorBtn.addEventListener('click', hideError);
-
-    el.shareBtn.addEventListener('click', async () => {
-      try {
-        const encoded = await compressCodeToHash(el.codeEditor.value);
-        const shareUrl = `${location.origin}${location.pathname}#${encoded}`;
-        history.replaceState(null, '', `#${encoded}`);
-        const ok = await copyTextSafe(shareUrl);
-        showToast(ok ? 'Share link copied' : 'Unable to copy share link');
-      } catch (_) { showToast('Unable to copy share link'); }
-    });
-
-    el.exportMp4Btn.addEventListener('click', exportDeterministicMp4);
-    el.cancelExportBtn.addEventListener('click', () => { state.cancelExportRequested = true; });
-    el.playPauseBtn.addEventListener('click', () => setPlaying(!state.isPlaying));
-
-    el.audioToggleBtn.addEventListener('click', () => {
-      state.isMuted = !state.isMuted;
-      updateMuteUI();
-      if (state.isMuted) {
-        stopLiveAudio();
-      } else {
-        ensureAudioContext();
-        if (state.isPlaying) startLiveAudioFrom(state.currentTime);
-      }
-    });
-
-    el.timelineSlider.addEventListener('input', () => {
-      setPlaying(false);
-      state.currentTime = (Number(el.timelineSlider.value) || 0) / state.fps;
-      sendTimeToSandbox(state.currentTime, false);
-      updateTimelineUI();
-    });
-
-    (async function init() {
-      let initialCode = null;
-      if (location.hash && location.hash.length > 2) {
-        try { initialCode = await decompressCodeFromHash(location.hash); showToast('Loaded shared artifact'); } catch (_) {}
-      }
-      if (!initialCode) { try { initialCode = localStorage.getItem('threejs_artifact_code'); } catch (_) {} }
-      if (!initialCode || !initialCode.trim()) initialCode = DEFAULT_CODE;
-
-      el.codeEditor.value = initialCode;
-      el.toggleEditorLabel.textContent = 'Hide Code';
-      updateLineBadge();
-      updateMuteUI();
-      syncResponsivePanels();
-      fitStageToContainer();
-      updateTimelineUI();
-      runSandbox();
-      requestAnimationFrame(playbackLoop);
-    })();
+    // Init
+    el.codeEditor.value = localStorage.getItem('threejs_artifact_code') || DEFAULT_CODE;
+    updateLineBadge();
+    fitStageToContainer();
+    updateTimelineUI();
+    loadPage(false);
+    requestAnimationFrame(loop);
   </script>
 </body>
 </html>
